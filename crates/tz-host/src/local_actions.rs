@@ -12,7 +12,9 @@ use tz_gateway::{EventBus, GatewayBackend, GatewayError};
 use tz_guard::{ApprovalDecision, ApprovalEvent, ApprovalStore, GrantTemplate};
 use tz_types::tz::action::v1::{ActRequest, ActResult, Observation, ObserveRequest};
 use tz_types::tz::event::v1::session_event::Event as SessionEventKind;
-use tz_types::tz::event::v1::{HandoffReason, HandoffRequestedEvent, SessionEvent};
+use tz_types::tz::event::v1::{
+    ActionFinishedEvent, ActionStartedEvent, HandoffReason, HandoffRequestedEvent, SessionEvent,
+};
 use tz_types::tz::gateway::v1::{
     ApprovalDecision as ProtoApprovalDecision, RequestHandoffRequest, RequestHandoffResponse,
     ResolveApprovalRequest, ResolveApprovalResponse,
@@ -123,10 +125,37 @@ impl GatewayBackend for LocalActionBackend {
     }
 
     fn act(&mut self, request: ActRequest) -> Result<ActResult, GatewayError> {
+        let action_id = if request.idempotency_key.trim().is_empty() {
+            format!("act-{}", now_ms())
+        } else {
+            request.idempotency_key.clone()
+        };
+        let action_session_id = request.session_id.clone();
+        let started = SessionEvent {
+            event: Some(SessionEventKind::ActionStarted(ActionStartedEvent {
+                session_id: request.session_id.clone(),
+                task_id: request.task_id.clone(),
+                step: request.step,
+                action_id: action_id.clone(),
+                intent: request.intent.clone(),
+                actor_type: ActorType::Ai as i32,
+                ts_ms: now_ms(),
+            })),
+        };
+        self.bus.publish(started);
         let result = {
             let mut engine = self.engine.lock().unwrap_or_else(|error| error.into_inner());
             engine.act(request)
         };
+        let finished = SessionEvent {
+            event: Some(SessionEventKind::ActionFinished(ActionFinishedEvent {
+                session_id: action_session_id,
+                action_id,
+                result: Some(result.clone()),
+                ts_ms: now_ms(),
+            })),
+        };
+        self.bus.publish(finished);
         self.flush_approval_events();
         Ok(result)
     }

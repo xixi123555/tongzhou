@@ -202,7 +202,8 @@ impl<B: McpBackend> McpServer<B> {
                 "inputSchema": {
                     "type": "object",
                     "properties": {
-                        "deviceId": { "type": "string", "description": "来自 tz_list_devices 的设备 ID；省略时使用本机默认设备" }
+                        "deviceId": { "type": "string", "description": "来自 tz_list_devices 的设备 ID；省略时使用本机默认设备" },
+                        "sessionId": { "type": "string", "description": "可选：加入已有会话（例如 WebRTC 会话 ID），便于事件流与 UI 关联；省略时自动生成" }
                     }
                 }
             }),
@@ -504,9 +505,22 @@ impl<B: McpBackend> McpServer<B> {
                     .filter(|value| !value.trim().is_empty())
                     .map(str::to_owned)
                     .unwrap_or_else(local_device_id);
+                let requested_session_id = arguments
+                    .get("sessionId")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .map(str::to_owned);
                 let mut state = self.state.lock().expect("会话状态锁中毒");
-                state.next_session += 1;
-                let session_id = format!("s-{}-{}", state.next_session, now_ms());
+                let session_id = if let Some(requested) = requested_session_id {
+                    if state.sessions.contains_key(&requested) {
+                        return Err((-32602, format!("会话已存在，不能重复加入：{requested}")));
+                    }
+                    requested
+                } else {
+                    state.next_session += 1;
+                    format!("s-{}-{}", state.next_session, now_ms())
+                };
                 let started_at_ms = now_ms();
                 let session = SessionState {
                     session_id: session_id.clone(),
