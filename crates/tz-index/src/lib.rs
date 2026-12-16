@@ -6,6 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::path::Path;
 
 /// 向量维度。
 pub const EMBEDDING_DIM: usize = 256;
@@ -23,6 +24,120 @@ pub struct FileMetadata {
     pub size_bytes: u64,
     #[serde(default)]
     pub tags: Vec<String>,
+}
+
+/// 本地扫描得到、尚未建立索引的文件（正文永不离开本机）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScannedDocument {
+    pub metadata: FileMetadata,
+    pub body_text: String,
+}
+
+/// 扫描目录时读取正文的最大字节数（避免超大文本拖慢本地索引）。
+pub const MAX_BODY_BYTES: usize = 512 * 1024;
+const TEXT_EXTENSIONS: &[&str] = &[
+    "txt", "md", "markdown", "json", "csv", "log", "rs", "ts", "tsx", "js", "jsx", "py", "toml", "yaml",
+    "yml", "html", "htm", "xml", "ini", "conf",
+];
+
+/// 递归扫描目录，生成文件元数据与可读文本正文（仅文本类文件读取正文；隐藏目录/文件跳过）。
+///
+/// 这是可选开启的本地索引入口；支持的文本扩展名以外的文档（PDF/Office 等）暂只索引
+/// 文件名、类型与时间，正文抽取留待后续接入。
+pub fn scan_directory(root: &Path, max_files: usize) -> Result<Vec<ScannedDocument>, IndexError> {
+    let metadata = std::fs::metadata(root).map_err(|error| IndexError::InvalidRoot(error.to_string()))?;
+    if !metadata.is_dir() {
+        return Err(IndexError::InvalidRoot(format!("{} 不是目录", root.display())));
+    }
+    let limit = if max_files == 0 { 5_000 } else { max_files };
+    let mut documents = Vec::new();
+    scan_dir_recursive(root, root, limit, &mut documents)?;
+    documents.sort_by(|left, right| left.metadata.name.cmp(&right.metadata.name));
+    Ok(documents)
+}
+
+fn scan_dir_recursive(
+    root: &Path,
+    directory: &Path,
+    remaining: usize,
+    documents: &mut Vec<ScannedDocument>,
+) -> Result<(), IndexError> {
+    if documents.len() >= remaining {
+        return Ok(());
+    }
+    let entries = std::fs::read_dir(directory).map_err(|error| IndexError::Io(error.to_string()))?;
+    for entry in entries {
+        if documents.len() >= remaining {
+            break;
+        }
+        let Ok(entry) = entry else { continue };
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name.starts_with('.') {
+            continue;
+        }
+        let path = entry.path();
+        let Ok(file_type) = entry.file_type() else { continue };
+        if file_type.is_symlink() {
+            continue;
+        }
+        if file_type.is_dir() {
+            scan_dir_recursive(root, &path, remaining, documents)?;
+            continue;
+        }
+        if !file_type.is_file() {
+            continue;
+        }
+        let Ok(metadata) = entry.metadata() else { continue };
+        let extension =
+            path.extension().and_then(|value| value.to_str()).unwrap_or_default().to_ascii_lowercase();
+        let relative = path.strip_prefix(root).unwrap_or(&path).to_string_lossy().replace('\\', "/");
+        let file_id = format!("f-{:016x}", hash_bytes(relative.as_bytes()));
+        let modified_ts_ms = metadata
+            .modified()
+            .ok()
+            .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|duration| duration.as_millis() as i64)
+            .unwrap_or(0);
+        let mut tags = Vec::new();
+        if let Some(parent) = path.parent().and_then(|parent| parent.file_name()) {
+            let parent = parent.to_string_lossy().into_owned();
+            if !parent.is_empty() && parent != "." {
+                tags.push(parent);
+            }
+        }
+        let body_text = if TEXT_EXTENSIONS.contains(&extension.as_str()) {
+            read_text_limited(&path).unwrap_or_default()
+        } else {
+            String::new()
+        };
+        documents.push(ScannedDocument {
+            metadata: FileMetadata {
+                file_id,
+                name: name.clone(),
+                extension,
+                modified_ts_ms,
+                size_bytes: metadata.len(),
+                tags,
+            },
+            body_text,
+        });
+    }
+    Ok(())
+}
+
+fn read_text_limited(path: &Path) -> Option<String> {
+    let bytes = std::fs::read(path).ok()?;
+    let slice = if bytes.len() > MAX_BODY_BYTES { &bytes[..MAX_BODY_BYTES] } else { &bytes[..] };
+    Some(String::from_utf8_lossy(slice).into_owned())
+}
+
+fn hash_bytes(bytes: &[u8]) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in bytes {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x1000_0000_01b3);
+    }
+    hash
 }
 
 /// 可上传到跨设备索引的向量记录（不含正文）。
@@ -136,6 +251,10 @@ impl LocalFileIndex {
 pub enum IndexError {
     #[error("文件元数据无效: {0}")]
     InvalidMetadata(&'static str),
+    #[error("扫描根目录无效: {0}")]
+    InvalidRoot(String),
+    #[error("文件系统读取失败: {0}")]
+    Io(String),
 }
 
 /// 检索过滤条件。
@@ -373,6 +492,50 @@ mod tests {
             tags: vec![],
         };
         assert_eq!(local.index_file(bad, ""), Err(IndexError::InvalidMetadata("file_id 与 name 不能为空")));
+    }
+
+    #[test]
+    fn scan_directory_reads_text_and_records_metadata() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0);
+        let root = std::env::temp_dir().join(format!("tz-index-scan-{}-{stamp}", std::process::id()));
+        std::fs::create_dir_all(root.join("docs")).expect("创建目录失败");
+        std::fs::create_dir_all(root.join(".hidden")).expect("创建隐藏目录失败");
+        std::fs::write(root.join("note.md"), "王总的季度汇报内容，包含销售数据").expect("写文件失败");
+        std::fs::write(root.join("docs").join("list.txt"), "打印清单与任务").expect("写文件失败");
+        std::fs::write(root.join("photo.png"), [0u8, 1, 2, 3]).expect("写文件失败");
+        std::fs::write(root.join(".secret.txt"), "不应被扫描到").expect("写文件失败");
+        std::fs::write(root.join(".hidden").join("hidden.txt"), "不应被扫描到").expect("写文件失败");
+
+        let documents = scan_directory(&root, 100).expect("扫描失败");
+        assert_eq!(documents.len(), 3);
+        let names: Vec<&str> = documents.iter().map(|document| document.metadata.name.as_str()).collect();
+        assert!(names.contains(&"note.md"));
+        assert!(names.contains(&"list.txt"));
+        assert!(names.contains(&"photo.png"));
+        let markdown =
+            documents.iter().find(|document| document.metadata.name == "note.md").expect("缺少 note.md");
+        assert!(markdown.body_text.contains("王总"));
+        assert_eq!(markdown.metadata.extension, "md");
+        assert!(markdown.metadata.file_id.starts_with("f-"));
+        assert!(markdown.metadata.modified_ts_ms > 0);
+        let photo =
+            documents.iter().find(|document| document.metadata.name == "photo.png").expect("缺少 photo.png");
+        assert!(photo.body_text.is_empty(), "二进制文件不读取正文");
+        assert_eq!(photo.metadata.size_bytes, 4);
+        assert_eq!(scan_directory(&root, 1).expect("限制扫描失败").len(), 1);
+        assert!(scan_directory(&root.join("note.md"), 10).is_err());
+
+        // 扫描结果可通过 LocalFileIndex 建立向量，上传记录仍不包含正文。
+        let mut local = LocalFileIndex::new("device-scan");
+        for document in documents {
+            local.index_file(document.metadata, &document.body_text).expect("建立索引失败");
+        }
+        let exported = serde_json::to_string(&local.export_records()).expect("序列化失败");
+        assert!(!exported.contains("王总"));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
