@@ -43,3 +43,5 @@ make proto   # buf lint + 生成 Rust / TS / Python
 - 三语言序列化往返测试：`crates/tz-types/tests/protocol.rs`、`packages/sdk-ts/test/protocol.test.ts`、`packages/sdk-py/tests/test_protocol.py`。
 
 | `tz.gateway.v1` | `proto/tz/gateway/v1/action_service.proto` | AI 执行层 gRPC 服务 ActionService（Observe/Act/ActBatch/StreamEvents/RequestHandoff）与 REST/OpenAPI 网关 |
+
+| `tz.semantic.v1` | `proto/tz/semantic/v1/semantic.proto` | 语义流快照/增量帧（protobuf + zstd） |

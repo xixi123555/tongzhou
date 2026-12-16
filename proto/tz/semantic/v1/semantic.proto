@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package tz.semantic.v1;
+
+import "tz/action/v1/observation.proto";
+import "tz/common/v1/common.proto";
+
+// UI 树增量：移除旧 ref 后加入新增/变化的完整元素，接收端据此维护镜像树。
+message UiTreeDelta {
+  string session_id = 1;
+  string base_snapshot_id = 2;
+  string snapshot_id = 3;
+  int64 ts_ms = 4;
+  repeated string removed_refs = 5;
+  repeated tz.action.v1.Element added = 6;
+  repeated tz.common.v1.WindowInfo windows = 7;
+  string focused_window_id = 8;
+}
+
+// 语义通道帧：首帧为快照，后续为增量。
+message SemanticFrame {
+  oneof payload {
+    tz.action.v1.Observation snapshot = 1;
+    UiTreeDelta delta = 2;
+  }
+}

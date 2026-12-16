@@ -72,6 +72,13 @@ pub mod tz {
         }
     }
 
+    /// `tz.semantic.v1`：语义流增量帧。
+    pub mod semantic {
+        pub mod v1 {
+            include!("gen/tz/semantic/v1/tz.semantic.v1.rs");
+        }
+    }
+
     /// `tz.gateway.v1`：AI 执行层统一 gRPC 服务。
     pub mod gateway {
         #[allow(clippy::empty_docs)]

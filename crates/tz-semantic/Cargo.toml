@@ -9,3 +9,10 @@ publish.workspace = true
 path = "src/lib.rs"
 
 [dependencies]
+prost.workspace = true
+thiserror.workspace = true
+tz-types = { path = "../tz-types" }
+zstd.workspace = true
+
+[dev-dependencies]
+tz-perception = { path = "../tz-perception" }
