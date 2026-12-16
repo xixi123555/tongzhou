@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tz_action::{ActionEngine, LocalGuard};
 use tz_gateway::{EventBus, GatewayBackend, GatewayError};
-use tz_guard::GrantTemplate;
+use tz_guard::{ApprovalDecision, ApprovalEvent, ApprovalStore, GrantTemplate};
 use tz_types::tz::action::v1::{ActRequest, ActResult, Observation, ObserveRequest};
 use tz_types::tz::event::v1::session_event::Event as SessionEventKind;
 use tz_types::tz::event::v1::{HandoffReason, HandoffRequestedEvent, SessionEvent};
@@ -33,6 +33,7 @@ pub fn parse_grant_template(value: &str) -> GrantTemplate {
 /// 本地动作服务后端。
 pub struct LocalActionBackend {
     engine: Mutex<ActionEngine>,
+    approvals: Arc<Mutex<ApprovalStore>>,
     bus: EventBus,
 }
 
@@ -53,12 +54,46 @@ impl LocalActionBackend {
         let injector =
             tz_input::create_injector().map_err(|error| anyhow::anyhow!("初始化输入注入器失败: {error}"))?;
         let platform = tz_action::SystemPlatformOps;
-        let engine = ActionEngine::new(Box::new(provider), injector, Box::new(platform), Box::new(guard));
-        Ok(Self { engine: Mutex::new(engine), bus: EventBus::new() })
+        let approvals = Arc::new(Mutex::new(ApprovalStore::new()));
+        let engine = ActionEngine::new(Box::new(provider), injector, Box::new(platform), Box::new(guard))
+            .with_approval_store(approvals.clone());
+        Ok(Self { engine: Mutex::new(engine), approvals, bus: EventBus::new() })
     }
 
     pub fn event_bus(&self) -> EventBus {
         self.bus.clone()
+    }
+
+    /// 处理审批并恢复/拒绝原动作（仅本机调用；REST/gRPC 端点由后续网关接入）。
+    pub fn resolve_approval(
+        &self,
+        approval_id: &str,
+        decision: ApprovalDecision,
+        resolver: &str,
+        strong_auth: bool,
+    ) -> Result<Option<ActResult>, String> {
+        let result = {
+            let mut engine = self.engine.lock().unwrap_or_else(|error| error.into_inner());
+            engine.resolve_approval(approval_id, decision, resolver, strong_auth, now_ms())?
+        };
+        self.flush_approval_events();
+        Ok(result)
+    }
+
+    fn flush_approval_events(&self) {
+        let events = {
+            let mut approvals = self.approvals.lock().unwrap_or_else(|error| error.into_inner());
+            approvals.take_events()
+        };
+        for event in events {
+            let session_event = SessionEvent {
+                event: Some(match event {
+                    ApprovalEvent::Requested(requested) => SessionEventKind::ApprovalRequested(requested),
+                    ApprovalEvent::Resolved(resolved) => SessionEventKind::ApprovalResolved(resolved),
+                }),
+            };
+            self.bus.publish(session_event);
+        }
     }
 }
 
@@ -85,8 +120,12 @@ impl GatewayBackend for LocalActionBackend {
     }
 
     fn act(&mut self, request: ActRequest) -> Result<ActResult, GatewayError> {
-        let mut engine = self.engine.lock().unwrap_or_else(|error| error.into_inner());
-        Ok(engine.act(request))
+        let result = {
+            let mut engine = self.engine.lock().unwrap_or_else(|error| error.into_inner());
+            engine.act(request)
+        };
+        self.flush_approval_events();
+        Ok(result)
     }
 
     fn request_handoff(
