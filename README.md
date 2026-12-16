@@ -92,6 +92,10 @@ curl -s -X POST http://127.0.0.1:7005/v1/observe \
 # MCP Server（stdio 默认；HTTP 需 TZ_MCP_TRANSPORT=http）
 cargo run -p tz-mcp-server
 
+# 参考 Agent（需可用的 LLM；通过 MCP 调用本机动作服务）
+# TZ_MCP_COMMAND=target/debug/tz-mcp-server TZ_GATEWAY_URL=http://127.0.0.1:7005 \
+#   TZ_GATEWAY_TOKEN=tz-local-token TZ_LLM_PROVIDER=ollama #   cargo run -p tz-agent --bin tz-agent -- "查看当前界面并总结"
+
 # 协议符合性/基准
 cargo run --release -p tz-guard --example policy_latency
 cargo run --release -p tz-guard --example risk_benchmark
