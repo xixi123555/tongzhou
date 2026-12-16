@@ -140,7 +140,7 @@ fn main() {
     let consistency = 1.0 - consistency_failures as f64 / total_frames.max(1) as f64;
     let pass = average_kbps <= 50.0 && consistency_failures == 0 && total_frames == FRAMES * 3;
     println!(
-        "{{\"metric_id\":\"A3.1-synthetic\",\"name\":\"SEMANTIC 模式办公场景平均带宽（合成场景）\",\"unit\":\"kbps\",\"target\":\"<=50\",\"value\":{average_kbps:.4},\"samples\":{total_frames},\"scenarios\":3,\"pass\":{pass}}}"
+        "{{\"metric_id\":\"P8-1-bandwidth\",\"name\":\"SEMANTIC 模式办公场景平均带宽（合成场景）\",\"unit\":\"kbps\",\"target\":\"<=50\",\"value\":{average_kbps:.4},\"samples\":{total_frames},\"scenarios\":3,\"pass\":{pass}}}"
     );
     println!(
         "{{\"metric_id\":\"P8-1\",\"name\":\"镜像树一致性抽检通过率\",\"unit\":\"ratio\",\"target\":\"100%\",\"value\":{consistency:.4},\"samples\":{total_frames},\"pass\":{}}}",
