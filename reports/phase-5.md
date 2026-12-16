@@ -3,6 +3,7 @@
 - 提交：见 git 历史（本轮 P5-1 核心）
 - 已完成：
   - P5-1 任务编排核心：`TaskOrchestrator` 状态机、调度/截止/心跳/审批超时、设备上下线、网络与重启重试、交接、取消、TaskProgressEvent 事件；8 个故障注入单测通过。
+  - P5-2/P5-3 衔接（本轮）：storyboard_to_task_replay 把摘要转成 TaskReplay 协议；自动上传与证据帧 URL 未接。
   - P5-2 摘要时长（本轮）：50 个合成任务摘要全部 30–60 秒（P5-2-duration=1.0），真实 TZ-Bench 与人工质量评分未做。
   - P5-3 回放页（本轮）：ReplayPage + fetchTaskReplay 消费回放 REST，任务中心 succeeded 任务可进入 ReplayViewer；录制自动上传/视频/E2E 未做。
   - P5-3 回放数据源（本轮）：任务协议新增回放消息；编排器支持 POST/GET /v1/tasks/{id}/replay（内存存储、校验）；前端回放页与录制自动上传未做。

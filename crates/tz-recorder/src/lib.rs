@@ -201,6 +201,34 @@ fn escape_markdown(value: &str) -> String {
     value.replace('|', "\\|").replace('\n', " ")
 }
 
+/// 把录制摘要转换为编排器回放协议（P5-2/P5-3 衔接）：相对开始时间、步骤 ID、审计记录与
+/// 关键帧 SHA 不直接作为截图 URL（证据帧地址由调用方决定），视频 URL 由后续编码流程填充。
+pub fn storyboard_to_task_replay(
+    storyboard: &Storyboard,
+    task_title: impl Into<String>,
+    audit_valid: bool,
+) -> tz_types::tz::task::v1::TaskReplay {
+    let base = storyboard.started_ts_ms;
+    tz_types::tz::task::v1::TaskReplay {
+        task_title: task_title.into(),
+        total_duration_sec: storyboard.total_duration_ms as f64 / 1000.0,
+        audit_valid,
+        steps: storyboard
+            .steps
+            .iter()
+            .map(|step| tz_types::tz::task::v1::ReplayStep {
+                id: format!("step-{}", step.index),
+                at_sec: ((step.ts_ms - base).max(0) as f64) / 1000.0,
+                intent: step.intent.clone(),
+                screenshot_url: String::new(),
+                audit_record_id: step.audit_record_id.clone(),
+                audit_record_summary: step.kind.label().to_owned(),
+            })
+            .collect(),
+        video_url: String::new(),
+    }
+}
+
 /// 录制错误。
 #[derive(Debug, thiserror::Error)]
 pub enum RecorderError {
@@ -483,5 +511,47 @@ mod tests {
         let no_steps = SummaryConfig { max_steps: 0, ..SummaryConfig::default() };
         assert!(matches!(rec.build_summary(&no_steps), Err(RecorderError::InvalidConfig(_))));
         let _ = std::fs::remove_dir_all(temp_root("invalid"));
+    }
+
+    #[test]
+    fn storyboard_converts_to_task_replay_with_relative_times() {
+        let storyboard = Storyboard {
+            session_id: "s-1".into(),
+            started_ts_ms: 10_000,
+            ended_ts_ms: Some(70_000),
+            total_duration_ms: 45_000,
+            steps: vec![
+                StoryboardStep {
+                    index: 1,
+                    ts_ms: 12_500,
+                    duration_ms: 22_500,
+                    kind: RecordingEventKind::Action,
+                    intent: "点击设置".into(),
+                    actor: "ai".into(),
+                    audit_record_id: "aud-1".into(),
+                    keyframe_sha256: "abc".into(),
+                },
+                StoryboardStep {
+                    index: 2,
+                    ts_ms: 60_000,
+                    duration_ms: 22_500,
+                    kind: RecordingEventKind::Handoff,
+                    intent: "交给人工".into(),
+                    actor: "ai".into(),
+                    audit_record_id: "aud-2".into(),
+                    keyframe_sha256: String::new(),
+                },
+            ],
+        };
+        let replay = storyboard_to_task_replay(&storyboard, "修打印机", true);
+        assert_eq!(replay.task_title, "修打印机");
+        assert_eq!(replay.total_duration_sec, 45.0);
+        assert!(replay.audit_valid);
+        assert_eq!(replay.steps.len(), 2);
+        assert_eq!(replay.steps[0].id, "step-1");
+        assert_eq!(replay.steps[0].at_sec, 2.5);
+        assert_eq!(replay.steps[0].audit_record_id, "aud-1");
+        assert_eq!(replay.steps[1].at_sec, 50.0);
+        assert_eq!(replay.steps[1].audit_record_summary, "交接");
     }
 }
