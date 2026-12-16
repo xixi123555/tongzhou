@@ -6,10 +6,11 @@
 
 #[cfg(target_os = "macos")]
 pub mod macos_ax;
-#[cfg(target_os = "macos")]
+pub mod set_of_marks;
 pub use macos_ax::{
     invoke_matching, is_trusted, locate_element, observe_focused_application, set_value_matching,
 };
+pub use set_of_marks::{render_set_of_marks, MarkError};
 #[cfg(target_os = "macos")]
 pub mod macos_vision;
 #[cfg(target_os = "macos")]

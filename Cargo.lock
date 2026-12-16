@@ -6748,6 +6748,7 @@ dependencies = [
  "objc2-app-kit",
  "objc2-foundation",
  "objc2-vision",
+ "png",
  "rand 0.8.8",
  "serde",
  "thiserror 2.0.21",
