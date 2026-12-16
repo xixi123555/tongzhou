@@ -133,6 +133,7 @@ impl Agent {
                 tool_calls: response.tool_calls.clone(),
                 tool_call_id: None,
                 name: None,
+                images: Vec::new(),
             });
             let mut results = Vec::new();
             let mut finished: Option<(String, bool)> = None;

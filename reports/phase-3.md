@@ -3,7 +3,8 @@
 - 提交：c38c747（P3-1/P3-3 核心）、64b54ba（P3-7 LLM/Agent）
 - 已完成：
   - P3-2 部分：macOS Vision OCR 初版，真实前台屏幕识别 100 个文本元素/4361 字符 compact_text；仅 OCR，控件检测、标注集与兜底融合未做。
-  - P3-3 部分（本轮）：SystemPlatformOps 剪贴板（macOS/Windows 命令实现）、macOS 应用启动与 AX 元素定位/AXPress/AXValue 注入接入；窗口聚焦与真实界面动作验证待做。
+  - P3-3 部分：SystemPlatformOps 剪贴板（macOS/Windows 命令实现）、macOS 应用启动与 AX 元素定位/AXPress/AXValue 注入接入；窗口聚焦与真实界面动作验证待做。
+  - P3-7 部分（本轮）：LLM Provider 新增图片输入（OpenAI image_url / Anthropic image block）与 Anthropic 流式文本输出；tz-llm 6 个测试通过；真实三 Provider 任务仍缺密钥/工具调用模型。
   - P3-1 语义感知核心：`tz-perception`（ElementSeed→Observation、compact_text 固定格式、SnapshotStore/stale-ref 建议、diff），4 个测试通过；新增 macOS AXUIElement 原生适配器（真实前台应用观测、权限错误、空组裁剪、secure 状态、坐标归一化）与 `tz-action::MacAxObservationProvider`，对真实 AX 观测做 dry_run 目标解析测试。
   - P3-3 动作引擎核心：`tz-action`（14 种动作、目标解析/STALE_REF、precondition/expect、幂等、dry_run、观测增量、LocalGuard 策略+授权+风险、审计链、InputInjector 注入、ActionPlatform trait），8 个测试通过。
   - P3-4 部分：`tz.gateway.v1.ActionService` 协议、REST+gRPC 网关、proto JSON 转换、Bearer 鉴权与令牌桶限流、OpenAPI；5 个测试通过。

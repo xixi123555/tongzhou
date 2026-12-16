@@ -37,6 +37,15 @@ pub struct ToolDefinition {
     pub parameters: Value,
 }
 
+/// 图片附件（base64 编码；用于视觉理解输入）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ImageAttachment {
+    /// MIME 类型，例如 image/png、image/jpeg。
+    pub mime_type: String,
+    /// 图片内容的 base64 文本（不含 data: 前缀）。
+    pub data_base64: String,
+}
+
 /// 一条对话消息。
 #[derive(Debug, Clone)]
 pub struct ChatMessage {
@@ -45,6 +54,7 @@ pub struct ChatMessage {
     pub tool_calls: Vec<ToolCall>,
     pub tool_call_id: Option<String>,
     pub name: Option<String>,
+    pub images: Vec<ImageAttachment>,
 }
 
 impl ChatMessage {
@@ -55,11 +65,31 @@ impl ChatMessage {
             tool_calls: vec![],
             tool_call_id: None,
             name: None,
+            images: vec![],
         }
     }
 
     pub fn user(content: impl Into<String>) -> Self {
-        Self { role: Role::User, content: content.into(), tool_calls: vec![], tool_call_id: None, name: None }
+        Self {
+            role: Role::User,
+            content: content.into(),
+            tool_calls: vec![],
+            tool_call_id: None,
+            name: None,
+            images: vec![],
+        }
+    }
+
+    /// 带图片的用户消息（例如界面截图 + 文字指令）。
+    pub fn user_with_images(content: impl Into<String>, images: Vec<ImageAttachment>) -> Self {
+        Self {
+            role: Role::User,
+            content: content.into(),
+            tool_calls: vec![],
+            tool_call_id: None,
+            name: None,
+            images,
+        }
     }
 
     pub fn assistant(content: impl Into<String>) -> Self {
@@ -69,6 +99,7 @@ impl ChatMessage {
             tool_calls: vec![],
             tool_call_id: None,
             name: None,
+            images: vec![],
         }
     }
 
@@ -83,6 +114,7 @@ impl ChatMessage {
             tool_calls: vec![],
             tool_call_id: Some(tool_call_id.into()),
             name: Some(name.into()),
+            images: vec![],
         }
     }
 }
@@ -195,7 +227,19 @@ impl OpenAiProvider {
                     Role::Assistant => "assistant",
                     Role::Tool => "tool",
                 };
-                let mut value = json!({ "role": role, "content": message.content });
+                let content = if message.role == Role::User && !message.images.is_empty() {
+                    let mut parts = vec![json!({ "type": "text", "text": message.content })];
+                    for image in &message.images {
+                        parts.push(json!({
+                            "type": "image_url",
+                            "image_url": { "url": format!("data:{};base64,{}", image.mime_type, image.data_base64) }
+                        }));
+                    }
+                    Value::Array(parts)
+                } else {
+                    json!(message.content)
+                };
+                let mut value = json!({ "role": role, "content": content });
                 if !message.tool_calls.is_empty() {
                     value["tool_calls"] = Value::Array(
                         message
@@ -389,7 +433,7 @@ impl AnthropicProvider {
         })
     }
 
-    fn build_body(&self, request: &LlmRequest) -> Value {
+    fn build_body(&self, request: &LlmRequest, stream: bool) -> Value {
         let mut system = String::new();
         let mut messages: Vec<Value> = Vec::new();
         for message in &request.messages {
@@ -400,7 +444,27 @@ impl AnthropicProvider {
                     }
                     system.push_str(&message.content);
                 }
-                Role::User => messages.push(json!({ "role": "user", "content": message.content })),
+                Role::User => {
+                    if message.images.is_empty() {
+                        messages.push(json!({ "role": "user", "content": message.content }));
+                    } else {
+                        let mut blocks = Vec::new();
+                        if !message.content.is_empty() {
+                            blocks.push(json!({ "type": "text", "text": message.content }));
+                        }
+                        for image in &message.images {
+                            blocks.push(json!({
+                                "type": "image",
+                                "source": {
+                                    "type": "base64",
+                                    "media_type": image.mime_type,
+                                    "data": image.data_base64
+                                }
+                            }));
+                        }
+                        messages.push(json!({ "role": "user", "content": blocks }));
+                    }
+                }
                 Role::Assistant => {
                     let mut blocks = Vec::new();
                     if !message.content.is_empty() {
@@ -440,7 +504,8 @@ impl AnthropicProvider {
         let mut body = json!({
             "model": request.model.clone().unwrap_or_else(|| self.model.clone()),
             "max_tokens": request.max_tokens.unwrap_or(4096),
-            "messages": messages
+            "messages": messages,
+            "stream": stream
         });
         if !system.is_empty() {
             body["system"] = json!(system);
@@ -462,7 +527,7 @@ impl LlmProvider for AnthropicProvider {
     }
 
     async fn complete(&self, request: &LlmRequest) -> Result<LlmResponse, LlmError> {
-        let body = self.build_body(request);
+        let body = self.build_body(request, false);
         let response = self
             .client
             .post(format!("{}/v1/messages", self.base_url))
@@ -499,6 +564,77 @@ impl LlmProvider for AnthropicProvider {
         }
         let finish_reason = value.get("stop_reason").and_then(Value::as_str).unwrap_or("stop").to_owned();
         Ok(LlmResponse { content, tool_calls, finish_reason })
+    }
+
+    async fn stream(&self, request: &LlmRequest) -> Result<LlmStream, LlmError> {
+        let body = self.build_body(request, true);
+        let response = self
+            .client
+            .post(format!("{}/v1/messages", self.base_url))
+            .header("x-api-key", &self.api_key)
+            .header("anthropic-version", "2023-06-01")
+            .json(&body)
+            .send()
+            .await?;
+        let status = response.status();
+        if !status.is_success() {
+            let body = response.text().await.unwrap_or_default();
+            return Err(LlmError::Status { status: status.as_u16(), body });
+        }
+        let (tx, rx) = tokio::sync::mpsc::channel::<Result<LlmDelta, LlmError>>(32);
+        tokio::spawn(async move {
+            let mut bytes_stream = response.bytes_stream();
+            let mut buffer = String::new();
+            while let Some(chunk) = bytes_stream.next().await {
+                match chunk {
+                    Ok(bytes) => {
+                        buffer.push_str(&String::from_utf8_lossy(&bytes));
+                        while let Some(position) = buffer.find('\n') {
+                            let line = buffer[..position].trim().to_owned();
+                            buffer.drain(..=position);
+                            let Some(data) = line.strip_prefix("data:") else { continue };
+                            let data = data.trim();
+                            if data.is_empty() {
+                                continue;
+                            }
+                            if let Ok(value) = serde_json::from_str::<Value>(data) {
+                                match value.get("type").and_then(Value::as_str) {
+                                    Some("content_block_delta") => {
+                                        if value.pointer("/delta/type").and_then(Value::as_str)
+                                            == Some("text_delta")
+                                        {
+                                            if let Some(text) =
+                                                value.pointer("/delta/text").and_then(Value::as_str)
+                                            {
+                                                if !text.is_empty()
+                                                    && tx
+                                                        .send(Ok(LlmDelta::Text(text.to_owned())))
+                                                        .await
+                                                        .is_err()
+                                                {
+                                                    return;
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Some("message_stop") => {
+                                        let _ = tx.send(Ok(LlmDelta::Done)).await;
+                                        return;
+                                    }
+                                    _ => {}
+                                }
+                            }
+                        }
+                    }
+                    Err(error) => {
+                        let _ = tx.send(Err(LlmError::Http(error))).await;
+                        return;
+                    }
+                }
+            }
+            let _ = tx.send(Ok(LlmDelta::Done)).await;
+        });
+        Ok(Box::pin(ReceiverStream::new(rx)))
     }
 }
 
@@ -660,6 +796,94 @@ mod tests {
             }
             other => panic!("期望 Status 错误，收到 {other:?}"),
         }
+    }
+
+    #[tokio::test]
+    async fn image_inputs_are_encoded_for_openai_and_anthropic() {
+        type Captured = Arc<Mutex<Vec<(String, Value)>>>;
+        let captured: Captured = Arc::new(Mutex::new(Vec::new()));
+        let state = captured.clone();
+        let router = Router::new()
+            .route(
+                "/v1/chat/completions",
+                post(|State(state): State<Captured>, Json(body): Json<Value>| async move {
+                    state.lock().unwrap().push(("openai".into(), body));
+                    Json(json!({"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}]}))
+                }),
+            )
+            .route(
+                "/v1/messages",
+                post(|State(state): State<Captured>, Json(body): Json<Value>| async move {
+                    state.lock().unwrap().push(("anthropic".into(), body));
+                    Json(json!({"content":[{"type":"text","text":"ok"}],"stop_reason":"stop"}))
+                }),
+            )
+            .with_state(state);
+        let addr = spawn_server(router).await;
+        let image = ImageAttachment { mime_type: "image/png".into(), data_base64: "iVBORw==".into() };
+        let request = LlmRequest {
+            model: Some("vision-model".into()),
+            messages: vec![ChatMessage::user_with_images("看图点击", vec![image])],
+            ..Default::default()
+        };
+        let openai =
+            OpenAiProvider::new(format!("http://{addr}/v1"), None, "vision-model").expect("创建失败");
+        openai.complete(&request).await.expect("OpenAI 补全失败");
+        let anthropic = AnthropicProvider::with_base_url(format!("http://{addr}"), "sk-ant", "vision-model")
+            .expect("创建失败");
+        anthropic.complete(&request).await.expect("Anthropic 补全失败");
+
+        let requests = captured.lock().unwrap();
+        let openai_body = &requests.iter().find(|(name, _)| name == "openai").expect("缺少 OpenAI 请求").1;
+        assert_eq!(openai_body["messages"][0]["content"][1]["type"], "image_url");
+        assert_eq!(
+            openai_body["messages"][0]["content"][1]["image_url"]["url"],
+            "data:image/png;base64,iVBORw=="
+        );
+        let anthropic_body =
+            &requests.iter().find(|(name, _)| name == "anthropic").expect("缺少 Anthropic 请求").1;
+        assert_eq!(anthropic_body["messages"][0]["content"][1]["type"], "image");
+        assert_eq!(anthropic_body["messages"][0]["content"][1]["source"]["media_type"], "image/png");
+        assert_eq!(anthropic_body["messages"][0]["content"][1]["source"]["data"], "iVBORw==");
+    }
+
+    #[tokio::test]
+    async fn anthropic_stream_parses_text_deltas() {
+        let captured: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));
+        let state = captured.clone();
+        let router = Router::new()
+            .route(
+                "/v1/messages",
+                post(|State(state): State<Arc<Mutex<Vec<Value>>>>, Json(body): Json<Value>| async move {
+                    state.lock().unwrap().push(body);
+                    let sse = concat!(
+                        "event: message_start\ndata: {\"type\":\"message_start\"}\n\n",
+                        "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"你\"}}\n\n",
+                        "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"好\"}}\n\n",
+                        "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+                    );
+                    axum::response::Response::builder()
+                        .header("content-type", "text/event-stream")
+                        .body(axum::body::Body::from(sse))
+                        .unwrap()
+                }),
+            )
+            .with_state(state);
+        let addr = spawn_server(router).await;
+        let provider = AnthropicProvider::with_base_url(format!("http://{addr}"), "sk-ant", "claude-test")
+            .expect("创建失败");
+        let mut stream = provider.stream(&sample_request()).await.expect("流式失败");
+        let mut text = String::new();
+        let mut saw_done = false;
+        while let Some(delta) = stream.next().await {
+            match delta.expect("增量失败") {
+                LlmDelta::Text(chunk) => text.push_str(&chunk),
+                LlmDelta::Done => saw_done = true,
+            }
+        }
+        assert_eq!(text, "你好");
+        assert!(saw_done);
+        assert_eq!(captured.lock().unwrap().last().unwrap()["stream"], true);
     }
 
     #[test]
