@@ -91,6 +91,16 @@ const suites = [
     args: [path.join(root, 'bench', 'filetransfer', 'run.mjs')],
   },
   {
+    name: '越权拦截',
+    command: process.execPath,
+    args: [path.join(root, 'bench', 'scope', 'run.mjs')],
+  },
+  {
+    name: '离线策略',
+    command: process.execPath,
+    args: [path.join(root, 'bench', 'offline', 'run.mjs')],
+  },
+  {
     name: 'TZ-Bench 校验',
     command: process.execPath,
     args: [path.join(root, 'bench', 'tz-bench', 'run.mjs'), '--validate-only'],
