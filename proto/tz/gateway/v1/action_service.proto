@@ -1,0 +1,60 @@
+syntax = "proto3";
+
+package tz.gateway.v1;
+
+import "tz/action/v1/action.proto";
+import "tz/action/v1/observation.proto";
+import "tz/event/v1/events.proto";
+
+// 观测响应。
+message ObserveResponse {
+  tz.action.v1.Observation observation = 1;
+}
+
+// 单动作响应。
+message ActResponse {
+  tz.action.v1.ActResult result = 1;
+}
+
+// 批量动作请求：按顺序执行，stop_on_error 为真时遇错误停止后续动作。
+message ActBatchRequest {
+  repeated tz.action.v1.ActRequest requests = 1;
+  bool stop_on_error = 2;
+}
+
+// 批量动作响应。
+message ActBatchResponse {
+  repeated tz.action.v1.ActResult results = 1;
+}
+
+// 订阅会话事件流请求。
+message StreamEventsRequest {
+  string session_id = 1;
+}
+
+// 会话事件流响应。
+message StreamEventsResponse {
+  tz.event.v1.SessionEvent event = 1;
+}
+
+// 请求人工接管。
+message RequestHandoffRequest {
+  string session_id = 1;
+  string reason = 2;
+  string message = 3;
+  string task_id = 4;
+}
+
+// 请求人工接管响应。
+message RequestHandoffResponse {
+  bool accepted = 1;
+}
+
+// AI 执行层统一 gRPC 接口（REST 网关提供等价 JSON 端点）。
+service ActionService {
+  rpc Observe(tz.action.v1.ObserveRequest) returns (ObserveResponse);
+  rpc Act(tz.action.v1.ActRequest) returns (ActResponse);
+  rpc ActBatch(ActBatchRequest) returns (ActBatchResponse);
+  rpc StreamEvents(StreamEventsRequest) returns (stream StreamEventsResponse);
+  rpc RequestHandoff(RequestHandoffRequest) returns (RequestHandoffResponse);
+}

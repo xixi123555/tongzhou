@@ -1,0 +1,242 @@
+openapi: 3.1.0
+info:
+  title: remoteFuture AI 执行层网关
+  version: 0.1.0
+  description: |
+    REST 等价于 gRPC `tz.gateway.v1.ActionService`。请求与响应体统一使用 proto JSON 映射
+    （lowerCamelCase 字段名、枚举字符串、bytes 为 base64）。所有端点要求
+    `Authorization: Bearer <token>`，按令牌限流（默认 20 QPS，突发 20），超限返回 429。
+servers:
+  - url: http://127.0.0.1:7005
+security:
+  - bearerAuth: []
+paths:
+  /healthz:
+    get:
+      security: []
+      summary: 存活检查
+      responses:
+        '200':
+          description: 服务存活
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    const: ok
+  /v1/observe:
+    post:
+      summary: 观测当前界面
+      description: 对应 `ActionService.Observe`，请求体为 `tz.action.v1.ObserveRequest`。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ObserveRequest'
+      responses:
+        '200':
+          description: 观测结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+  /v1/act:
+    post:
+      summary: 执行单个动作
+      description: 对应 `ActionService.Act`，请求体为 `tz.action.v1.ActRequest`。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActRequest'
+      responses:
+        '200':
+          description: 动作结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+  /v1/act/batch:
+    post:
+      summary: 批量执行动作
+      description: 对应 `ActionService.ActBatch`，按顺序执行，`stopOnError` 为真时遇失败停止。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActBatchRequest'
+      responses:
+        '200':
+          description: 批量动作结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActBatchResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+  /v1/sessions/{sessionId}/handoff:
+    post:
+      summary: 请求人工接管
+      description: 对应 `ActionService.RequestHandoff`，路径中的 sessionId 覆盖请求体中的同名字段。
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                message:
+                  type: string
+                taskId:
+                  type: string
+      responses:
+        '200':
+          description: 是否受理
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accepted:
+                    type: boolean
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+  /v1/sessions/{sessionId}/events:
+    get:
+      summary: 订阅会话事件流（SSE）
+      description: 对应 `ActionService.StreamEvents`，按 `sessionId` 过滤，事件体为 `tz.event.v1.SessionEvent` 的 proto JSON。
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: text/event-stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  responses:
+    Error:
+      description: 错误响应
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+  schemas:
+    ObserveRequest:
+      type: object
+      description: tz.action.v1.ObserveRequest 的 proto JSON 形态
+      properties:
+        sessionId: { type: string }
+        mode:
+          type: string
+          enum:
+            [
+              OBSERVE_MODE_UNSPECIFIED,
+              OBSERVE_MODE_UI_TREE,
+              OBSERVE_MODE_SCREENSHOT,
+              OBSERVE_MODE_HYBRID,
+              OBSERVE_MODE_OCR,
+            ]
+        scope:
+          type: object
+          properties:
+            fullScreen: { type: object }
+            displayId: { type: string }
+            foregroundWindow: { type: object }
+            windowId: { type: string }
+        maxElements: { type: integer, format: uint32 }
+        annotateScreenshot: { type: boolean }
+        sinceSnapshotId: { type: string }
+    ObserveResponse:
+      type: object
+      properties:
+        observation:
+          type: object
+          description: tz.action.v1.Observation；含 snapshotId、elements、compactText 等字段
+    ActRequest:
+      type: object
+      description: tz.action.v1.ActRequest 的 proto JSON 形态
+      properties:
+        sessionId: { type: string }
+        taskId: { type: string }
+        step: { type: integer, format: uint32 }
+        idempotencyKey: { type: string }
+        action:
+          type: object
+          description: tz.action.v1.Action（click/typeText/keyCombo/scroll/drag/focusWindow/launchApp/waitFor/clipboardSet/clipboardGet/fileTransfer/runCommand/setValue/invoke 之一）
+        precondition: { type: object }
+        expect: { type: object }
+        intent: { type: string }
+        timeoutMs: { type: integer, format: uint32 }
+        dryRun: { type: boolean }
+    ActResponse:
+      type: object
+      properties:
+        result:
+          type: object
+          description: tz.action.v1.ActResult（status、message、observationDelta、auditRecordId、risk、suggestions）
+    ActBatchRequest:
+      type: object
+      properties:
+        requests:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActRequest'
+        stopOnError: { type: boolean }
+    ActBatchResponse:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            type: object

@@ -13,7 +13,7 @@ remoteFuture（内部代号 **同舟 / TZ**）是一个下一代 AI 远程协同
 | P0 | 工程基础 | 完成（P0-6 Windows VM 环境受阻，见 docs/blockers.md） |
 | P1 | 远程核心 | 进行中（macOS 端到端已打通，Windows/移动端与身份服务待补齐） |
 | P2 | 安全底座 | 进行中（审计链、策略引擎、风险分级、打码、急停核心已落地；授权卡片/真实 OCR 数据集/热键与端到端联调待补） |
-| P3 | AI 执行层 | 进行中（语义观测/快照核心、动作引擎核心、LLM Provider 与参考 Agent 已落地；原生无障碍/OCR、网关、MCP、SDK、基准待做） |
+| P3 | AI 执行层 | 进行中（语义观测/快照、动作引擎、REST/gRPC 网关、MCP Server、TS/Python SDK 与参考 Agent 已落地；原生无障碍/OCR、真实主机动作桥与 TZ-Bench 待做） |
 | P4–P10 | 人机协同、异步回放、家庭反诈、经验沉淀、语义传输、多设备、多平台发布 | 待开始 |
 
 ## 仓库结构
@@ -72,6 +72,26 @@ pnpm --filter @remotefuture/client tauri build   # 构建 remoteFuture.app / dmg
 ```
 
 桌面端启动时自动读取/生成本机设备配置（`TZ_CONFIG_DIR` 可隔离）并在后台登记信令；首页显示本机设备码、访问码与允许远程协助开关。关闭窗口只隐藏到托盘，退出请用托盘菜单。
+
+## AI 执行层（P3）
+
+```bash
+# 协议 JSON / 网关（REST 7005、gRPC 7006；开发令牌 tz-dev-token）
+cargo run -p tz-gateway
+curl -s -X POST http://127.0.0.1:7005/v1/observe \
+  -H 'Authorization: Bearer tz-dev-token' -H 'Content-Type: application/json' \
+  -d '{"sessionId":"s1","mode":"OBSERVE_MODE_UI_TREE"}'
+
+# MCP Server（stdio 默认；HTTP 需 TZ_MCP_TRANSPORT=http）
+cargo run -p tz-mcp-server
+
+# 协议符合性/基准
+cargo run --release -p tz-guard --example policy_latency
+cargo run --release -p tz-guard --example risk_benchmark
+cargo run --release -p tz-guard --example redaction_benchmark
+```
+
+说明：网关当前为开发占位后端，真实 AI 操作电脑的端到端链路需等待被控端动作桥接；详细接口见 [docs/api/gateway.md](docs/api/gateway.md) 与 [docs/api/gateway.openapi.yaml](docs/api/gateway.openapi.yaml)。
 
 ## 账号与设备服务（P1-6）
 

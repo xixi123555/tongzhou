@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Action, ActRequest, Click, RiskLevel, Target } from '../src/gen/tz/action/v1/action';
 import { Point } from '../src/gen/tz/common/v1/common';
@@ -45,5 +46,23 @@ describe('协议序列化往返', () => {
 
     const decoded = SessionEvent.decode(SessionEvent.encode(event).finish());
     expect(decoded).toEqual(event);
+  });
+});
+
+describe('跨语言协议符合性', () => {
+  it('20 个动作在 TS 下的二进制与规范 hex 完全一致', () => {
+    const requests = JSON.parse(
+      readFileSync(new URL('../../../proto/conformance/act_requests.json', import.meta.url), 'utf8'),
+    ) as unknown[];
+    const hexes = JSON.parse(
+      readFileSync(new URL('../../../proto/conformance/act_requests.hex.json', import.meta.url), 'utf8'),
+    ) as string[];
+    expect(requests).toHaveLength(20);
+    expect(hexes).toHaveLength(20);
+    requests.forEach((json, index) => {
+      const request = ActRequest.fromJSON(json);
+      const hex = Buffer.from(ActRequest.encode(request).finish()).toString('hex');
+      expect(hex).toBe(hexes[index]);
+    });
   });
 });

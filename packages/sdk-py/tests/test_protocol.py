@@ -1,5 +1,8 @@
 """协议序列化往返测试：确保 betterproto 生成类型与 proto 字段语义一致。"""
 
+import json
+from pathlib import Path
+
 from tz.action.v1 import (
     Action,
     ActRequest,
@@ -55,3 +58,15 @@ def test_session_event_cross_package_roundtrip() -> None:
 
     decoded = SessionEvent().parse(bytes(event))
     assert decoded == event
+
+
+def test_cross_language_conformance() -> None:
+    """20 个动作的 proto JSON 解析后二进制与 TS/Rust 共享的规范 hex 完全一致。"""
+    root = Path(__file__).resolve().parents[3]
+    requests = json.loads((root / "proto/conformance/act_requests.json").read_text(encoding="utf-8"))
+    hexes = json.loads((root / "proto/conformance/act_requests.hex.json").read_text(encoding="utf-8"))
+    assert len(requests) == 20
+    assert len(hexes) == 20
+    for item, expected in zip(requests, hexes, strict=True):
+        decoded = ActRequest().from_json(json.dumps(item))
+        assert bytes(decoded).hex() == expected

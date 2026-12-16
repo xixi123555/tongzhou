@@ -1,15 +1,25 @@
-//! tz-mcp-server 可执行程序入口（P0 骨架：接入统一可观测性，业务逻辑按阶段实现）。
+//! tz-mcp-server 入口：stdio 或 HTTP 传输，后端通过 REST 网关执行工具。
 
-fn main() {
-    let service = tz_mcp_server::SERVICE_NAME;
-    match tz_telemetry::init_telemetry(service) {
-        Ok(guard) => {
-            tracing::info!(service, "服务入口启动（P0 骨架）");
-            if let Err(error) = guard.shutdown() {
-                eprintln!("telemetry 关闭失败: {error}");
-            }
+use std::sync::Arc;
+
+#[tokio::main]
+async fn main() {
+    let gateway_url = std::env::var("TZ_GATEWAY_URL").unwrap_or_else(|_| "http://127.0.0.1:7005".into());
+    let gateway_token = std::env::var("TZ_GATEWAY_TOKEN").unwrap_or_else(|_| "tz-dev-token".into());
+    let backend = tz_mcp_server::GatewayHttpBackend::new(gateway_url, gateway_token.clone())
+        .expect("创建网关 HTTP 客户端失败");
+    let server = Arc::new(tz_mcp_server::McpServer::new(backend));
+    let transport = std::env::var("TZ_MCP_TRANSPORT").unwrap_or_else(|_| "stdio".into());
+    if transport == "http" {
+        let addr = std::env::var("TZ_MCP_HTTP_ADDR").unwrap_or_else(|_| "127.0.0.1:7007".into());
+        let token = std::env::var("TZ_MCP_TOKEN").unwrap_or(gateway_token);
+        let listener = tokio::net::TcpListener::bind(&addr).await.expect("绑定 MCP HTTP 端口失败");
+        eprintln!("tz-mcp-server HTTP 监听 http://{addr}/mcp");
+        let router = tz_mcp_server::http_router(server, token);
+        if let Err(error) = axum::serve(listener, router).await {
+            eprintln!("MCP HTTP 服务退出: {error}");
         }
-        Err(error) => eprintln!("telemetry 初始化失败: {error}"),
+    } else if let Err(error) = tz_mcp_server::serve_stdio(server).await {
+        eprintln!("MCP stdio 服务退出: {error}");
     }
-    println!("{service}: 尚未实现");
 }

@@ -4,6 +4,9 @@
 //! 循环遵循：系统提示中先 `observe` 看清当前界面，每次动作后读取返回的观测增量与审计信息；
 //! 完成时调用 `finish`；达到最大步数则失败返回，避免无限操作。
 
+pub mod mcp;
+pub use mcp::McpStdioToolbox;
+
 use serde_json::{json, Value};
 use std::sync::Arc;
 use std::time::Duration;

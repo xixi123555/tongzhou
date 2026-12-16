@@ -38,7 +38,7 @@ fn random_id(prefix: &str) -> String {
 }
 
 /// 观测来源（生产环境为平台无障碍树/视觉感知，测试可注入脚本化序列）。
-pub trait ObservationProvider {
+pub trait ObservationProvider: Send {
     fn observe(&mut self) -> anyhow::Result<Observation>;
 }
 
@@ -138,7 +138,7 @@ pub enum GuardVerdict {
 }
 
 /// 动作守卫接口；生产实现见 [`LocalGuard`]。
-pub trait ActionGuard {
+pub trait ActionGuard: Send {
     fn check(&mut self, request: &GuardRequest) -> GuardVerdict;
 }
 

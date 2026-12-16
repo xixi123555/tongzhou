@@ -1,0 +1,365 @@
+[
+  {
+    "sessionId": "s-1",
+    "taskId": "t-1",
+    "step": 1,
+    "action": {
+      "click": {
+        "target": {
+          "point": {
+            "x": 0.5,
+            "y": 0.25
+          }
+        },
+        "button": "left",
+        "count": 1
+      }
+    },
+    "intent": "conformance:click-point",
+    "timeoutMs": 5000
+  },
+  {
+    "sessionId": "s-1",
+    "taskId": "t-1",
+    "step": 1,
+    "action": {
+      "click": {
+        "target": {
+          "elementRef": "e12",
+          "snapshotId": "snap-1"
+        },
+        "button": "left",
+        "count": 2,
+        "modifiers": [
+          "ctrl",
+          "shift"
+        ]
+      }
+    },
+    "intent": "conformance:click-ref",
+    "timeoutMs": 5000
+  },
+  {
+    "sessionId": "s-1",
+    "taskId": "t-1",
+    "step": 1,
+    "action": {
+      "click": {
+        "target": {
+          "query": {
+            "role": "button",
+            "name": "确定",
+            "exact": true,
+            "windowId": "w1"
+          }
+        },
+        "button": "right",
+        "count": 1
+      }
+    },
+    "intent": "conformance:click-query-right",
+    "timeoutMs": 5000
+  },
+  {
+    "sessionId": "s-1",
+    "taskId": "t-1",
+    "step": 1,
+    "action": {
+      "typeText": {
+        "target": {
+          "elementRef": "e12",
+          "snapshotId": "snap-1"
+        },
+        "text": "你好 world",
+        "clearFirst": true
+      }
+    },
+    "intent": "conformance:type-text",
+    "timeoutMs": 5000
+  },
+  {
+    "sessionId": "s-1",
+    "taskId": "t-1",
+    "step": 1,
+    "action": {
+      "keyCombo": {
+        "keys": [
+          "ctrl",
+          "shift",
+          "s"
+        ]
+      }
+    },
+    "intent": "conformance:key-combo",
+    "timeoutMs": 5000
+  },
+  {
+    "sessionId": "s-1",
+    "taskId": "t-1",
+    "step": 1,
+    "action": {
+      "scroll": {
+        "target": {
+          "point": {
+            "x": 0.5,
+            "y": 0.25
+          }
+        },
+        "direction": "down",
+        "amount": -120
+      }
+    },
+    "intent": "conformance:scroll",
+    "timeoutMs": 5000
+  },
+  {
+    "sessionId": "s-1",
+    "taskId": "t-1",
+    "step": 1,
+    "action": {
+      "drag": {
+        "from": {
+          "x": 0.5,
+          "y": 0.25
+        },
+        "to": {
+          "x": 0.9,
+          "y": 0.9
+        },
+        "button": "left"
+      }
+    },
+    "intent": "conformance:drag",
+    "timeoutMs": 5000
+  },
+  {
+    "sessionId": "s-1",
+    "taskId": "t-1",
+    "step": 1,
+    "action": {
+      "focusWindow": {
+        "windowId": "w1"
+      }
+    },
+    "intent": "conformance:focus-window",
+    "timeoutMs": 5000
+  },
+  {
+    "sessionId": "s-1",
+    "taskId": "t-1",
+    "step": 1,
+    "action": {
+      "launchApp": {
+        "appId": "notepad.exe",
+        "args": [
+          "C:\\a.txt"
+        ]
+      }
+    },
+    "intent": "conformance:launch-app",
+    "timeoutMs": 5000
+  },
+  {
+    "sessionId": "s-1",
+    "taskId": "t-1",
+    "step": 1,
+    "action": {
+      "waitFor": {
+        "condition": {
+          "elementAppears": {
+            "role": "button",
+            "name": "确定",
+            "text": "确定"
+          }
+        },
+        "timeoutMs": 3000
+      }
+    },
+    "intent": "conformance:wait-for",
+    "timeoutMs": 5000
+  },
+  {
+    "sessionId": "s-1",
+    "taskId": "t-1",
+    "step": 1,
+    "action": {
+      "clipboardSet": {
+        "text": "复制内容"
+      }
+    },
+    "intent": "conformance:clipboard-set",
+    "timeoutMs": 5000
+  },
+  {
+    "sessionId": "s-1",
+    "taskId": "t-1",
+    "step": 2,
+    "action": {
+      "clipboardGet": {}
+    },
+    "intent": "conformance:clipboard-get",
+    "timeoutMs": 5000
+  },
+  {
+    "sessionId": "s-1",
+    "taskId": "t-1",
+    "step": 1,
+    "action": {
+      "fileTransfer": {
+        "direction": "upload",
+        "localPath": "C:\\Users\\a\\report.pdf",
+        "remotePath": "D:\\reports\\report.pdf",
+        "fileId": "file-1",
+        "size": "1024"
+      }
+    },
+    "intent": "conformance:file-transfer",
+    "timeoutMs": 5000
+  },
+  {
+    "sessionId": "s-1",
+    "taskId": "t-1",
+    "step": 3,
+    "action": {
+      "runCommand": {
+        "argv": [
+          "ipconfig",
+          "/all"
+        ],
+        "cwd": "C:\\",
+        "timeoutMs": 10000
+      }
+    },
+    "intent": "conformance:run-command",
+    "timeoutMs": 5000
+  },
+  {
+    "sessionId": "s-1",
+    "taskId": "t-1",
+    "step": 1,
+    "action": {
+      "setValue": {
+        "target": {
+          "elementRef": "e12",
+          "snapshotId": "snap-1"
+        },
+        "value": "新值"
+      }
+    },
+    "intent": "conformance:set-value",
+    "timeoutMs": 5000
+  },
+  {
+    "sessionId": "s-1",
+    "taskId": "t-1",
+    "step": 1,
+    "action": {
+      "invoke": {
+        "target": {
+          "query": {
+            "role": "button",
+            "name": "确定",
+            "exact": true,
+            "windowId": "w1"
+          }
+        }
+      }
+    },
+    "intent": "conformance:invoke",
+    "timeoutMs": 5000
+  },
+  {
+    "sessionId": "s-1",
+    "taskId": "t-1",
+    "step": 1,
+    "action": {
+      "click": {
+        "target": {
+          "elementRef": "e12",
+          "snapshotId": "snap-1"
+        },
+        "button": "left",
+        "count": 1
+      }
+    },
+    "precondition": {
+      "foregroundWindowTitle": {
+        "contains": "设置"
+      }
+    },
+    "intent": "conformance:precondition",
+    "timeoutMs": 5000
+  },
+  {
+    "sessionId": "s-1",
+    "taskId": "t-1",
+    "step": 1,
+    "action": {
+      "click": {
+        "target": {
+          "elementRef": "e12",
+          "snapshotId": "snap-1"
+        },
+        "button": "left",
+        "count": 1
+      }
+    },
+    "expect": {
+      "elementAppears": {
+        "role": "button",
+        "name": "确定",
+        "text": "确定"
+      },
+      "timeoutMs": 1500
+    },
+    "intent": "conformance:expect",
+    "timeoutMs": 5000
+  },
+  {
+    "sessionId": "s-1",
+    "taskId": "t-1",
+    "step": 1,
+    "idempotencyKey": "idem-1",
+    "action": {
+      "click": {
+        "target": {
+          "elementRef": "e12",
+          "snapshotId": "snap-1"
+        },
+        "button": "left",
+        "count": 1
+      }
+    },
+    "intent": "conformance:idempotent-dry-run",
+    "timeoutMs": 5000,
+    "dryRun": true
+  },
+  {
+    "sessionId": "s-1",
+    "taskId": "t-1",
+    "step": 1,
+    "action": {
+      "click": {
+        "target": {
+          "elementRef": "e12",
+          "snapshotId": "snap-1"
+        },
+        "button": "left",
+        "count": 1
+      }
+    },
+    "precondition": {
+      "textVisible": {
+        "text": "正在加载"
+      }
+    },
+    "expect": {
+      "textAppears": {
+        "text": "已完成"
+      },
+      "timeoutMs": 2000
+    },
+    "intent": "conformance:text-visible",
+    "timeoutMs": 5000
+  }
+]

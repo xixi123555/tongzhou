@@ -41,6 +41,7 @@ test:
 proto:
 	./node_modules/.bin/buf lint
 	PATH="$(HOME)/.cargo/bin:$$PATH" ./node_modules/.bin/buf generate
+	./node_modules/.bin/buf build -o crates/tz-types/src/descriptor.bin
 
 bench:
 	node bench/run.mjs

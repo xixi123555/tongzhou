@@ -41,3 +41,5 @@ make proto   # buf lint + 生成 Rust / TS / Python
 - `buf breaking --against '.git#branch=main'`：CI 启用，防止删除或复用已发布字段号。
 - 传输与输入协议在 `crates/tz-transport`、`crates/tz-input` 有额外往返测试。
 - 三语言序列化往返测试：`crates/tz-types/tests/protocol.rs`、`packages/sdk-ts/test/protocol.test.ts`、`packages/sdk-py/tests/test_protocol.py`。
+
+| `tz.gateway.v1` | `proto/tz/gateway/v1/action_service.proto` | AI 执行层 gRPC 服务 ActionService（Observe/Act/ActBatch/StreamEvents/RequestHandoff）与 REST/OpenAPI 网关 |
