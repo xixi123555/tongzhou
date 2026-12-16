@@ -13,7 +13,7 @@ remoteFuture（内部代号 **同舟 / TZ**）是一个下一代 AI 远程协同
 | P0 | 工程基础 | 完成（P0-6 Windows VM 环境受阻，见 docs/blockers.md） |
 | P1 | 远程核心 | 进行中（macOS 端到端已打通，Windows/移动端与身份服务待补齐） |
 | P2 | 安全底座 | 进行中（审计链、策略引擎、风险分级、打码、急停核心已落地；授权卡片/真实 OCR 数据集/热键与端到端联调待补） |
-| P3 | AI 执行层 | 进行中（语义观测/快照、动作引擎、REST/gRPC 网关、MCP Server、TS/Python SDK、参考 Agent、TZ-Bench 任务集与运行器已落地；原生 macOS AX 感知、SDK 自动幂等/STALE_REF 重试已接入；Windows UIA/AT-SPI、OCR/视觉兜底、真实主机动作桥、VM 池执行与部分验收项待做） |
+| P3 | AI 执行层 | 进行中（语义观测/快照、动作引擎、REST/gRPC 网关、MCP Server 8 个 tz_* 工具与会话资源、TS/Python SDK、参考 Agent、TZ-Bench 已落地；原生 macOS AX 感知、Vision OCR 初版、剪贴板与 AX 调用/设值已接入；Windows UIA/AT-SPI、OCR 控件检测/标注集、会话目录联动、VM 池执行与部分验收项待做） |
 | P4 | 人机协同 | 进行中（P4-1 控制权仲裁与 P4-3 审批核心/风险集回放已完成；协作面板、审批 UI 与引擎联调、交接、指给 AI 看、多人协作待做） |
 | P5 | 异步任务与回放 | 进行中（P5-1 状态机、P5-2 录制时间线/关键帧/摘要脚本已完成；执行器/持久化/通知、视频封装、任务中心与回放查看器待做） |
 | P6 | 家庭模式与反诈 | 进行中（P6-3 反诈判定核心与 D5/D6 基准已完成；父母端、AI 先诊断、反诈 UI 与通知待做） |
