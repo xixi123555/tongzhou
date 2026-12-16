@@ -66,3 +66,7 @@ dev-host:
 
 dev-web:
 	pnpm dev:web
+
+conformance:
+	PATH="$(HOME)/.cargo/bin:$$PATH" cargo build -p tz-gateway --bin tz-gateway-conformance
+	node scripts/conformance.mjs

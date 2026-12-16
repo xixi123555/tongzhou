@@ -121,6 +121,11 @@ const suites = [
     args: [path.join(root, 'bench', 'localization', 'run.mjs')],
   },
   {
+    name: '接口一致性',
+    command: process.execPath,
+    args: [path.join(root, 'bench', 'conformance', 'run.mjs')],
+  },
+  {
     name: 'TZ-Bench 校验',
     command: process.execPath,
     args: [path.join(root, 'bench', 'tz-bench', 'run.mjs'), '--validate-only'],
