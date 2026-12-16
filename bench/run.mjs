@@ -46,6 +46,11 @@ const suites = [
     args: [path.join(root, 'bench', 'antifraud', 'run.mjs')],
   },
   {
+    name: '审批卡片',
+    command: process.execPath,
+    args: [path.join(root, 'bench', 'approval-card', 'run.mjs')],
+  },
+  {
     name: '审批回放',
     command: process.execPath,
     args: [path.join(root, 'bench', 'approval', 'run.mjs')],

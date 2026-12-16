@@ -7,10 +7,12 @@
 
 use rand::RngCore;
 use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tz_audit::AuditChain;
 use tz_guard::{
-    ApprovalContext, GrantStore, GrantTemplate, PolicyDecision, PolicyEngine, RiskAssessment, RiskClassifier,
+    ApprovalContext, ApprovalDraft, ApprovalStore, GrantStore, GrantTemplate, PolicyDecision, PolicyEngine,
+    RiskAssessment, RiskClassifier,
 };
 use tz_input::{key_event, pointer_button, pointer_move, pointer_wheel, text_input, InputInjector};
 use tz_perception::SnapshotStore;
@@ -386,6 +388,7 @@ pub struct ActionEngine {
     idempotency: HashMap<String, ActResult>,
     audit: Option<AuditChain>,
     actor: Option<Participant>,
+    approvals: Option<Arc<Mutex<ApprovalStore>>>,
 }
 
 impl ActionEngine {
@@ -404,7 +407,20 @@ impl ActionEngine {
             idempotency: HashMap::new(),
             audit: None,
             actor: None,
+            approvals: None,
         }
+    }
+
+    /// 接入审批存储：当守卫返回 RequiresApproval 时自动创建审批请求（含截图与高亮），
+    /// 并把 `approval:<id>` 放入结果 suggestions 供调用方展示/追踪。
+    pub fn with_approval_store(mut self, store: Arc<Mutex<ApprovalStore>>) -> Self {
+        self.approvals = Some(store);
+        self
+    }
+
+    /// 当前审批存储（便于调用方读取/处理待审批请求）。
+    pub fn approval_store(&self) -> Option<Arc<Mutex<ApprovalStore>>> {
+        self.approvals.clone()
     }
 
     pub fn with_audit(mut self, chain: AuditChain, actor: Participant) -> Self {
@@ -680,14 +696,66 @@ impl ActionEngine {
             }
             GuardVerdict::RequiresApproval { risk, reasons } => {
                 let audit_id = self.append_audit(request, "APPROVAL", "PENDING");
+                let mut approval_note = String::new();
+                let mut suggestions = Vec::new();
+                if let Some(store) = &self.approvals {
+                    if observation.screenshot.is_empty() {
+                        approval_note = "（未附截图，无法创建审批卡片）".into();
+                    } else {
+                        let draft = ApprovalDraft {
+                            session_id: request.session_id.clone(),
+                            task_id: request.task_id.clone(),
+                            actor_type: ActorType::Ai,
+                            actor_display_name: "AI 助手".into(),
+                            action_kind: action_kind.clone(),
+                            app: focused
+                                .map(|window| {
+                                    if window.app_id.is_empty() {
+                                        window.process_name.clone()
+                                    } else {
+                                        window.app_id.clone()
+                                    }
+                                })
+                                .unwrap_or_default(),
+                            action_summary: if request.intent.trim().is_empty() {
+                                format!("执行 {action_kind} 动作")
+                            } else {
+                                request.intent.clone()
+                            },
+                            target_summary: focused
+                                .map(|window| window.title.clone())
+                                .filter(|title| !title.trim().is_empty())
+                                .or_else(|| resolved.element.as_ref().map(|element| element.name.clone()))
+                                .filter(|name| !name.trim().is_empty())
+                                .unwrap_or_else(|| "当前界面".into()),
+                            reason: if request.intent.trim().is_empty() {
+                                reasons.join(", ")
+                            } else {
+                                request.intent.clone()
+                            },
+                            risk,
+                            screenshot: observation.screenshot.clone(),
+                            highlight: resolved.element.as_ref().and_then(|element| element.bounds),
+                            expires_ts_ms: None,
+                        };
+                        match store.lock().unwrap_or_else(|error| error.into_inner()).create(draft, now_ms())
+                        {
+                            Ok(approval) => {
+                                approval_note = format!("（审批 ID: {}）", approval.approval_id);
+                                suggestions.push(format!("approval:{}", approval.approval_id));
+                            }
+                            Err(error) => approval_note = format!("（审批请求创建失败: {error}）"),
+                        }
+                    }
+                }
                 let mut result = self.result(
                     request,
                     started,
                     ActStatus::PendingApproval,
-                    format!("需要人工批准: {}", reasons.join(", ")),
+                    format!("需要人工批准{approval_note}: {}", reasons.join(", ")),
                     risk,
                     Some(observation),
-                    vec![],
+                    suggestions,
                 );
                 result.audit_record_id = audit_id.unwrap_or_default();
                 result
@@ -1886,6 +1954,44 @@ mod tests {
             result.message
         );
         assert!(!log.snapshot().is_empty());
+    }
+
+    struct PendingGuard;
+    impl ActionGuard for PendingGuard {
+        fn check(&mut self, _request: &GuardRequest) -> GuardVerdict {
+            GuardVerdict::RequiresApproval { risk: RiskLevel::High, reasons: vec!["高风险动作".into()] }
+        }
+    }
+
+    #[test]
+    fn required_approval_creates_complete_card_draft_with_screenshot() {
+        let mut observation = observation("确定", None);
+        observation.screenshot = vec![0x89, b'P', b'N', b'G', 1, 2, 3];
+        let snapshot_id = observation.snapshot_id.clone();
+        let log = EventLog::new();
+        let calls = Arc::new(Mutex::new(Vec::new()));
+        let store = Arc::new(Mutex::new(ApprovalStore::new()));
+        let mut engine = engine(vec![observation.clone(), observation], log, Box::new(PendingGuard), calls)
+            .with_approval_store(store.clone());
+        let result = engine.act(click_ref(&snapshot_id, "e1"));
+        assert_eq!(result.status, ActStatus::PendingApproval as i32);
+        let approval_id = result
+            .suggestions
+            .iter()
+            .find_map(|suggestion| suggestion.strip_prefix("approval:"))
+            .expect("结果缺少审批 ID");
+        assert!(result.message.contains(approval_id));
+        let guard = store.lock().unwrap();
+        let pending = guard.pending(now_ms());
+        assert_eq!(pending.len(), 1);
+        let request = pending[0];
+        assert_eq!(request.approval_id, approval_id);
+        assert_eq!(request.action_summary, "点击按钮");
+        assert_eq!(request.target_summary, "设置");
+        assert_eq!(request.reason, "点击按钮");
+        assert!(!request.actor_display_name.is_empty());
+        assert!(!request.screenshot.is_empty());
+        assert!(request.highlight.is_some());
     }
 }
 
