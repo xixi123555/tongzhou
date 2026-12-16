@@ -72,6 +72,13 @@ pub mod tz {
         }
     }
 
+    /// `tz.transfer.v1`：跨设备文件传输帧。
+    pub mod transfer {
+        pub mod v1 {
+            include!("gen/tz/transfer/v1/tz.transfer.v1.rs");
+        }
+    }
+
     /// `tz.semantic.v1`：语义流增量帧。
     pub mod semantic {
         pub mod v1 {

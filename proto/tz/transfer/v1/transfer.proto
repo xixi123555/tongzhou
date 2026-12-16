@@ -1,0 +1,37 @@
+syntax = "proto3";
+
+package tz.transfer.v1;
+
+// 文件传输元数据（发送端 → 接收端）。
+message FileOffer {
+  string transfer_id = 1;
+  string file_name = 2;
+  uint64 size = 3;
+  // 可选：发送端预先计算的 SHA-256（hex）；为空时由接收端计算并回报。
+  string sha256 = 4;
+}
+
+// 文件数据块。
+message FileChunk {
+  string transfer_id = 1;
+  uint64 offset = 2;
+  bytes data = 3;
+}
+
+// 接收端确认/错误。
+message FileAck {
+  string transfer_id = 1;
+  uint64 received_bytes = 2;
+  bool complete = 3;
+  string sha256 = 4;
+  string error = 5;
+}
+
+// 传输帧信封。
+message TransferFrame {
+  oneof kind {
+    FileOffer offer = 1;
+    FileChunk chunk = 2;
+    FileAck ack = 3;
+  }
+}

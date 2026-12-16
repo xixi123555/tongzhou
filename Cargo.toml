@@ -33,7 +33,7 @@ cedar-policy = "4.15"
 ed25519-dalek = { version = "2", features = ["rand_core"] }
 thiserror = "2"
 proptest = "1"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "io-util", "io-std", "signal"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "io-util", "io-std", "signal", "fs"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json"] }
 opentelemetry = { version = "0.33", default-features = false, features = ["trace", "metrics"] }

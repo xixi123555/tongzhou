@@ -86,6 +86,11 @@ const suites = [
     args: [path.join(root, 'bench', 'generation', 'run.mjs')],
   },
   {
+    name: '文件传输',
+    command: process.execPath,
+    args: [path.join(root, 'bench', 'filetransfer', 'run.mjs')],
+  },
+  {
     name: 'TZ-Bench 校验',
     command: process.execPath,
     args: [path.join(root, 'bench', 'tz-bench', 'run.mjs'), '--validate-only'],
