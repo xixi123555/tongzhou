@@ -27,6 +27,7 @@ export interface RemoteSessionCallbacks {
   onFailed?: (code: string) => void;
   onEnded?: (reason: string) => void;
   onStats?: (stats: SessionStats) => void;
+  onSessionId?: (sessionId: string) => void;
 }
 
 export interface RemoteSessionOptions {
@@ -159,6 +160,7 @@ export class RemoteSession {
         throw new SessionError(result.reason || 'internal');
       }
       this.sessionId = result.sessionId;
+      this.callbacks.onSessionId?.(this.sessionId);
       this.hostName = result.hostName;
       if (this.terminated) return;
       this.callbacks.onPhase?.('establishing');

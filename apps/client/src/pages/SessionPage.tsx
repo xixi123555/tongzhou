@@ -6,13 +6,17 @@ import type {
   KeyboardEvent as ReactKeyboardEvent,
   PointerEvent as ReactPointerEvent,
 } from 'react';
-import { Badge, Button, Card, Timeline } from '@remotefuture/ui';
+import { AiCollabPanel, Badge, Button, Card, Timeline } from '@remotefuture/ui';
 import type { TimelineItem } from '@remotefuture/ui';
 import { input as inputProto, transportData } from '@remotefuture/sdk';
 import { cn } from '@remotefuture/ui';
 import { errorMessage, t } from '../i18n';
 import { isSpecialKey, keyCodeFromEvent, pointerButtonFromEvent } from '../lib/keymap';
 import { RemoteSession } from '../lib/remoteSession';
+import { applyGatewayEvent, INITIAL_AI_EVENT_STATE } from '../lib/aiEvents';
+import type { AiEventState } from '../lib/aiEvents';
+import { subscribeSessionEvents } from '../lib/gatewayEvents';
+import { defaultGatewayUrl, gatewayToken } from '../lib/approvals';
 import type { SessionStats } from '../lib/remoteSession';
 import { useAppStore } from '../store';
 
@@ -56,6 +60,8 @@ export function SessionPage({ signalUrl, deviceId, accessCode, onExit, onRetry }
   const [quality, setQuality] = useState<number>(transportData.QualityPreset.QUALITY_PRESET_AUTO);
   const [toolbarVisible, setToolbarVisible] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
+  const [gatewaySessionId, setGatewaySessionId] = useState('');
+  const [ai, setAi] = useState<AiEventState>(INITIAL_AI_EVENT_STATE);
 
   const pageRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -96,6 +102,7 @@ export function SessionPage({ signalUrl, deviceId, accessCode, onExit, onRetry }
         onFailed: (code) => setFailure({ kind: 'failed', code }),
         onEnded: (reason) => setFailure({ kind: 'ended', reason }),
         onStats: (value) => setStats(value),
+        onSessionId: (id) => setGatewaySessionId(id),
       },
     });
     sessionRef.current = session;
@@ -105,6 +112,20 @@ export function SessionPage({ signalUrl, deviceId, accessCode, onExit, onRetry }
       session.disconnect('unmounted');
     };
   }, [signalUrl, deviceId, accessCode, addRecent, revealToolbar]);
+
+  // 订阅网关 AI 事件（会话 ID 对齐后）；仅在已连接时开启。
+  useEffect(() => {
+    if (!gatewaySessionId || phase !== 'connected') return;
+    const controller = new AbortController();
+    void subscribeSessionEvents({
+      baseUrl: defaultGatewayUrl(),
+      token: gatewayToken(),
+      sessionId: gatewaySessionId,
+      signal: controller.signal,
+      onEvent: (event) => setAi((previous) => applyGatewayEvent(previous, event)),
+    });
+    return () => controller.abort();
+  }, [gatewaySessionId, phase]);
 
   // 全屏状态同步。
   useEffect(() => {
@@ -353,6 +374,18 @@ export function SessionPage({ signalUrl, deviceId, accessCode, onExit, onRetry }
         onCompositionStart={handleCompositionStart}
         onCompositionEnd={handleCompositionEnd}
       />
+
+      {ai.visible && (
+        <div className="absolute right-4 top-20 z-30 w-full max-w-sm">
+          <AiCollabPanel
+            state={ai.state}
+            currentIntent={ai.currentIntent}
+            steps={ai.steps}
+            humanInControl={ai.humanInControl}
+            handoff={ai.handoff}
+          />
+        </div>
+      )}
 
       {phase === 'connected' && !failure && (
         <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex justify-center p-3">
