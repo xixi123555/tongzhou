@@ -8,6 +8,10 @@
 pub mod macos_ax;
 #[cfg(target_os = "macos")]
 pub use macos_ax::{is_trusted, observe_focused_application};
+#[cfg(target_os = "macos")]
+pub mod macos_vision;
+#[cfg(target_os = "macos")]
+pub use macos_vision::{observe_visual_fallback, recognize_text_in_image};
 
 use rand::RngCore;
 use std::collections::{HashMap, VecDeque};
