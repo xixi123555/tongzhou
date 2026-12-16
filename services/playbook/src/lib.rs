@@ -417,6 +417,7 @@ impl PlaybookStore {
 }
 
 mod diagnosis;
+mod executor;
 mod generate;
 mod pg;
 mod repair;
@@ -425,6 +426,7 @@ pub use diagnosis::{
     diagnose_family_problem, playbook_available, summary_is_complete, DiagnosisSummary,
     FamilyDiagnosisResult, RepairStatusMarker,
 };
+pub use executor::GatewayStepExecutor;
 pub use generate::{
     draft_contains_concrete_refs, generate_playbook_draft, DemoPlaybookInput, RecordedAction,
 };

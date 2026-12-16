@@ -6758,8 +6758,10 @@ dependencies = [
 name = "tz-playbook"
 version = "0.1.0"
 dependencies = [
+ "axum",
  "postgres",
  "prost",
+ "reqwest",
  "serde",
  "serde_json",
  "thiserror 2.0.21",

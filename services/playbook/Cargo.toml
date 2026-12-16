@@ -15,6 +15,7 @@ path = "src/main.rs"
 
 [dependencies]
 postgres.workspace = true
+reqwest.workspace = true
 prost.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -27,4 +28,5 @@ tz-telemetry.workspace = true
 tz-types = { path = "../../crates/tz-types" }
 
 [dev-dependencies]
+axum.workspace = true
 tokio-stream.workspace = true
