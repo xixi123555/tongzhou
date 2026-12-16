@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { HomePage } from './pages/HomePage';
 import { SessionPage } from './pages/SessionPage';
+import { TaskCenterPage } from './pages/TaskCenterPage';
 import { resolveSignalUrl } from './lib/signalUrl';
 import { useAppStore } from './store';
 
@@ -15,6 +16,7 @@ export function App() {
   const signalUrlSetting = useAppStore((state) => state.signalUrl);
   const [connection, setConnection] = useState<ActiveConnection | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [view, setView] = useState<'home' | 'tasks'>('home');
   const signalUrl = resolveSignalUrl(signalUrlSetting);
 
   if (connection) {
@@ -30,8 +32,13 @@ export function App() {
     );
   }
 
+  if (view === 'tasks') {
+    return <TaskCenterPage onBack={() => setView('home')} />;
+  }
+
   return (
     <HomePage
+      onOpenTasks={() => setView('tasks')}
       onConnect={(deviceId, accessCode) => {
         setAttempt((value) => value + 1);
         setConnection({ deviceId, accessCode, signalUrl });

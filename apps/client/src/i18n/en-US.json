@@ -56,5 +56,11 @@
   "home.allowIncoming": "Allow remote assistance",
   "home.activeSession": "Controlled by {name}",
   "home.grantScreenRecording": "Allow screen recording",
-  "home.grantAccessibility": "Allow accessibility"
+  "home.grantAccessibility": "Allow accessibility",
+  "home.tasks": "Tasks",
+  "tasks.title": "Tasks",
+  "tasks.back": "Back",
+  "tasks.refresh": "Refresh",
+  "tasks.loading": "Loading tasks…",
+  "tasks.loadFailed": "Could not load tasks"
 }

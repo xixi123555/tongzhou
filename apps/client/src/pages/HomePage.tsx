@@ -16,9 +16,10 @@ import type { DesktopHostSnapshot, DesktopPermissionStatus, PermissionKind } fro
 
 export interface HomePageProps {
   onConnect: (deviceId: string, accessCode: string) => void;
+  onOpenTasks?: () => void;
 }
 
-export function HomePage({ onConnect }: HomePageProps) {
+export function HomePage({ onConnect, onOpenTasks }: HomePageProps) {
   const [deviceId, setDeviceId] = useState('');
   const [accessCode, setAccessCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -126,33 +127,40 @@ export function HomePage({ onConnect }: HomePageProps) {
               <p className="text-xs text-text-muted">{t('app.tagline')}</p>
             </div>
           </div>
-          <IconButton
-            label={t('home.theme')}
-            variant="secondary"
-            onClick={toggleTheme}
-            icon={
-              theme === 'light' ? (
-                <svg className="size-4" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <path
-                    d="M13 9.5A5.5 5.5 0 0 1 6.5 3 5.5 5.5 0 1 0 13 9.5Z"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              ) : (
-                <svg className="size-4" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <circle cx="8" cy="8" r="3" stroke="currentColor" strokeWidth="1.5" />
-                  <path
-                    d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6 13 13M13 3l-1.4 1.4M4.4 11.6 3 13"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              )
-            }
-          />
+          <div className="flex items-center gap-2">
+            {onOpenTasks && (
+              <Button variant="secondary" size="sm" onClick={onOpenTasks}>
+                {t('home.tasks')}
+              </Button>
+            )}
+            <IconButton
+              label={t('home.theme')}
+              variant="secondary"
+              onClick={toggleTheme}
+              icon={
+                theme === 'light' ? (
+                  <svg className="size-4" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path
+                      d="M13 9.5A5.5 5.5 0 0 1 6.5 3 5.5 5.5 0 1 0 13 9.5Z"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                ) : (
+                  <svg className="size-4" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <circle cx="8" cy="8" r="3" stroke="currentColor" strokeWidth="1.5" />
+                    <path
+                      d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6 13 13M13 3l-1.4 1.4M4.4 11.6 3 13"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                )
+              }
+            />
+          </div>
         </div>
       </header>
 
