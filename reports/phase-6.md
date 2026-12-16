@@ -2,6 +2,7 @@
 
 - 提交：见 git 历史（本轮 P6-2 核心）
 - 已完成：
+  - 本轮 UI：ParentHelpScreen 五态父母端界面与 FraudShieldOverlay 中/高风险反诈遮罩组件；5 + 2 个 Storybook stories、6 个组件测试、全量 axe 通过；未接真实语音/事件/通知。
   - P6-3 反诈识别核心：`tz-guard::antifraud` 规则评估、资金类应用陌生会话遮挡标记、三档处理建议；60 个诈骗场景/500 个正常会话标注集与基准，D5=1.0000、D6=0.0000；5 个单元测试通过。
   - P6-2 部分（本轮）：`diagnose_family_problem` 家庭问题 Playbook 检索 → auto_repair → 子女诊断摘要流程；60 个家庭问题集（50 覆盖/10 未覆盖）；合成执行器下 AI 独立解决率 0.6667，摘要结构完整率 1.0；3 个新增测试（tz-playbook 共 13 个）。
 - 未完成与原因：
