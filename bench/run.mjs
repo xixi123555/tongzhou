@@ -36,6 +36,11 @@ const suites = [
     args: [path.join(root, 'bench', 'arbiter', 'run.mjs')],
   },
   {
+    name: '仲裁规则',
+    command: process.execPath,
+    args: [path.join(root, 'bench', 'arbiter-rules', 'run.mjs')],
+  },
+  {
     name: '反诈识别',
     command: process.execPath,
     args: [path.join(root, 'bench', 'antifraud', 'run.mjs')],
