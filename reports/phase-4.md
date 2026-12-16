@@ -2,6 +2,7 @@
 
 - 提交：见 git 历史（本轮 P4-1）
 - 已完成：
+  - 审批轮询/浏览器通知（本轮）：ApprovalInboxPage 5 秒静默轮询、新审批弹出浏览器通知并可请求权限；非手机 APNs/FCM，未测 p95。
   - 审批中心页面（本轮）：ApprovalInboxPage + approvals API 客户端消费 GET /v1/approvals 与 resolve 端点，展示 ApprovalCard 并处理批准/拒绝/同类；`验证身份`为前端占位；通知/自动刷新/真实强认证未做。
   - 审批网络端点（本轮）：gateway 新增 ListApprovals/ResolveApproval REST+gRPC 与 ApprovalDecision，LocalActionBackend 实现；REST/gRPC 测试通过；前端/通知未接。
   - 审批事件（本轮）：LocalActionBackend 挂载 ApprovalStore，act 后把 ApprovalRequested/ApprovalResolved 发布到事件总线，并提供本机 resolve_approval；网络端点/UI 未接。

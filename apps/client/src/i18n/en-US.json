@@ -92,5 +92,6 @@
   "approvals.loading": "Loading approvals…",
   "approvals.empty": "No approvals are waiting",
   "approvals.resolved": "Approval {id} resolved",
-  "approvals.verify": "Verify identity"
+  "approvals.verify": "Verify identity",
+  "approvals.enableNotifications": "Enable notifications"
 }

@@ -141,3 +141,24 @@ export async function resolveApproval(
   if (!response.ok) throw new Error(`处理审批失败（HTTP ${response.status}）`);
   return response.json();
 }
+
+/** 浏览器通知是否可用。 */
+export function browserNotificationsSupported(): boolean {
+  return typeof Notification !== 'undefined';
+}
+
+/** 请求浏览器通知权限；不支持时返回 'denied'。 */
+export async function requestApprovalNotifications(): Promise<NotificationPermission> {
+  if (!browserNotificationsSupported()) return 'denied';
+  return Notification.requestPermission();
+}
+
+/** 对新的审批请求弹出浏览器通知（仅当权限已授予）。 */
+export function notifyApproval(entry: ApprovalEntry): void {
+  if (!browserNotificationsSupported() || Notification.permission !== 'granted') return;
+  try {
+    new Notification('新的审批请求', { body: `${entry.requester}：${entry.action}`, tag: entry.id });
+  } catch {
+    // 某些环境不允许构造 Notification，不影响审批列表
+  }
+}

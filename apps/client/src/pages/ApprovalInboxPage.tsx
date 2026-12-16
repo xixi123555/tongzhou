@@ -1,11 +1,14 @@
 // 审批中心（P4-3）：读取网关待审批请求，使用 ApprovalCard 批准/拒绝/同类批准。
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApprovalCard, Button } from '@remotefuture/ui';
 import { t } from '../i18n';
 import {
+  browserNotificationsSupported,
   defaultGatewayUrl,
   fetchApprovals,
   gatewayToken,
+  notifyApproval,
+  requestApprovalNotifications,
   resolveApproval,
   type ApprovalEntry,
 } from '../lib/approvals';
@@ -29,21 +32,36 @@ export function ApprovalInboxPage({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [strongAuthIds, setStrongAuthIds] = useState<Set<string>>(new Set());
   const [lastMessage, setLastMessage] = useState<string | null>(null);
+  const [notifyPermission, setNotifyPermission] = useState<NotificationPermission>(
+    browserNotificationsSupported() ? Notification.permission : 'denied',
+  );
+  const seenIds = useRef<Set<string>>(new Set());
+  const initialized = useRef(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      setApprovals(await fetchApprovals(baseUrl, token));
-      setError(null);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-    } finally {
-      setLoading(false);
-    }
-  }, [baseUrl, token]);
+  const load = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      try {
+        const entries = await fetchApprovals(baseUrl, token);
+        const fresh = entries.filter((entry) => !seenIds.current.has(entry.id));
+        if (initialized.current) fresh.forEach(notifyApproval);
+        else initialized.current = true;
+        fresh.forEach((entry) => seenIds.current.add(entry.id));
+        setApprovals(entries);
+        setError(null);
+      } catch (caught) {
+        if (!silent) setError(caught instanceof Error ? caught.message : String(caught));
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [baseUrl, token],
+  );
 
   useEffect(() => {
     void load();
+    const timer = window.setInterval(() => void load(true), 5_000);
+    return () => window.clearInterval(timer);
   }, [load]);
 
   const resolve = useCallback(
@@ -75,9 +93,22 @@ export function ApprovalInboxPage({
             )}
             <h1 className="text-base font-semibold">{t('approvals.title')}</h1>
           </div>
-          <Button variant="secondary" size="sm" onClick={() => void load()} loading={loading}>
-            {t('approvals.refresh')}
-          </Button>
+          <div className="flex items-center gap-2">
+            {browserNotificationsSupported() && notifyPermission === 'default' && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  void requestApprovalNotifications().then(setNotifyPermission);
+                }}
+              >
+                {t('approvals.enableNotifications')}
+              </Button>
+            )}
+            <Button variant="secondary" size="sm" onClick={() => void load()} loading={loading}>
+              {t('approvals.refresh')}
+            </Button>
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-3xl space-y-4 px-4 py-8">

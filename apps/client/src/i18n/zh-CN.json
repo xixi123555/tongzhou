@@ -92,5 +92,6 @@
   "approvals.loading": "正在加载审批…",
   "approvals.empty": "暂时没有待审批的请求",
   "approvals.resolved": "已处理审批 {id}",
-  "approvals.verify": "验证身份"
+  "approvals.verify": "验证身份",
+  "approvals.enableNotifications": "开启通知"
 }
