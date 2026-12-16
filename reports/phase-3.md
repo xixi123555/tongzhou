@@ -6,6 +6,7 @@
   - P3-3 部分：SystemPlatformOps 剪贴板（macOS/Windows 命令实现）、macOS 应用启动与 AX 元素定位/AXPress/AXValue 注入接入；窗口聚焦与真实界面动作验证待做。
   - P3-7 部分：LLM Provider 新增图片输入（OpenAI image_url / Anthropic image block）与 Anthropic 流式文本输出；tz-llm 6 个测试通过；参考 Agent 工具提示对齐 MCP 工具、自动提取会话 ID、连续两次失败请求接管，tz-agent 5 个测试通过；真实三 Provider 任务仍缺密钥/工具调用模型。
   - P3-5 本轮：新增 MCP HTTP JSON-RPC conformance 测试（8 工具、资源、错误路径与鉴权，3 个测试分组通过）；2 个主流 MCP 客户端手工验证与 B1.2 150 用例跨形态套件仍未做。
+  - P3-4 本轮：新增确定性 ConformanceBackend 与 tz-gateway-conformance 入口；150 个 ActRequest 在 REST 与 gRPC 两形态逐条对比一致；TS/Python/MCP 形态仍待接入。
   - P3-3 本轮：B3.7 幂等基准、B3.8 过期引用建议基准、B3.3 单步定位基准（300 场景命中 100%）均通过并计入验收。
   - P3-1 语义感知核心：`tz-perception`（ElementSeed→Observation、compact_text 固定格式、SnapshotStore/stale-ref 建议、diff），4 个测试通过；新增 macOS AXUIElement 原生适配器（真实前台应用观测、权限错误、空组裁剪、secure 状态、坐标归一化）与 `tz-action::MacAxObservationProvider`，对真实 AX 观测做 dry_run 目标解析测试。
   - P3-3 动作引擎核心：`tz-action`（14 种动作、目标解析/STALE_REF、precondition/expect、幂等、dry_run、观测增量、LocalGuard 策略+授权+风险、审计链、InputInjector 注入、ActionPlatform trait），8 个测试通过。

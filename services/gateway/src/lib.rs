@@ -21,6 +21,9 @@ use tz_types::protojson::{json_to_message, message_to_json};
 use tz_types::tz::action::v1::{ActRequest, ActResult, Observation, ObserveRequest};
 use tz_types::tz::event::v1::SessionEvent;
 use tz_types::tz::gateway::v1::action_service_server::{ActionService, ActionServiceServer};
+
+pub mod conformance;
+pub use conformance::ConformanceBackend;
 use tz_types::tz::gateway::v1::{
     ActBatchRequest, ActBatchResponse, ActResponse, ObserveResponse, RequestHandoffRequest,
     RequestHandoffResponse, StreamEventsRequest, StreamEventsResponse,
