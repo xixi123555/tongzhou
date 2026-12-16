@@ -18,9 +18,10 @@ export interface HomePageProps {
   onConnect: (deviceId: string, accessCode: string) => void;
   onOpenTasks?: () => void;
   onOpenParent?: () => void;
+  onOpenApprovals?: () => void;
 }
 
-export function HomePage({ onConnect, onOpenTasks, onOpenParent }: HomePageProps) {
+export function HomePage({ onConnect, onOpenTasks, onOpenParent, onOpenApprovals }: HomePageProps) {
   const [deviceId, setDeviceId] = useState('');
   const [accessCode, setAccessCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -137,6 +138,11 @@ export function HomePage({ onConnect, onOpenTasks, onOpenParent }: HomePageProps
             {onOpenParent && (
               <Button variant="secondary" size="sm" onClick={onOpenParent}>
                 {t('home.parent')}
+              </Button>
+            )}
+            {onOpenApprovals && (
+              <Button variant="secondary" size="sm" onClick={onOpenApprovals}>
+                {t('home.approvals')}
               </Button>
             )}
             <IconButton

@@ -84,5 +84,13 @@
   "tasks.status.waiting_human": "Waiting for a human",
   "tasks.status.succeeded": "Succeeded",
   "tasks.status.failed": "Failed",
-  "tasks.status.cancelled": "Cancelled"
+  "tasks.status.cancelled": "Cancelled",
+  "home.approvals": "Approvals",
+  "approvals.title": "Approvals",
+  "approvals.back": "Back",
+  "approvals.refresh": "Refresh",
+  "approvals.loading": "Loading approvals…",
+  "approvals.empty": "No approvals are waiting",
+  "approvals.resolved": "Approval {id} resolved",
+  "approvals.verify": "Verify identity"
 }

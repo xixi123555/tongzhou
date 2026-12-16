@@ -84,5 +84,13 @@
   "tasks.status.waiting_human": "等待人工",
   "tasks.status.succeeded": "已完成",
   "tasks.status.failed": "失败",
-  "tasks.status.cancelled": "已取消"
+  "tasks.status.cancelled": "已取消",
+  "home.approvals": "待审批",
+  "approvals.title": "待审批",
+  "approvals.back": "返回首页",
+  "approvals.refresh": "刷新",
+  "approvals.loading": "正在加载审批…",
+  "approvals.empty": "暂时没有待审批的请求",
+  "approvals.resolved": "已处理审批 {id}",
+  "approvals.verify": "验证身份"
 }
