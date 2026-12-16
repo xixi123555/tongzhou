@@ -1,4 +1,41 @@
-// remoteFuture 控制端外壳（P0 仅占位，P0-4 接入设计系统）。
+// remoteFuture 控制端应用外壳：首页与远程会话页之间的切换。
+import { useState } from 'react';
+import { HomePage } from './pages/HomePage';
+import { SessionPage } from './pages/SessionPage';
+import { resolveSignalUrl } from './lib/signalUrl';
+import { useAppStore } from './store';
+
+interface ActiveConnection {
+  deviceId: string;
+  accessCode: string;
+  signalUrl: string;
+}
+
 export function App() {
-  return <main>remoteFuture</main>;
+  const signalUrlSetting = useAppStore((state) => state.signalUrl);
+  const [connection, setConnection] = useState<ActiveConnection | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const signalUrl = resolveSignalUrl(signalUrlSetting);
+
+  if (connection) {
+    return (
+      <SessionPage
+        key={`${connection.deviceId}-${attempt}`}
+        signalUrl={connection.signalUrl}
+        deviceId={connection.deviceId}
+        accessCode={connection.accessCode}
+        onExit={() => setConnection(null)}
+        onRetry={() => setAttempt((value) => value + 1)}
+      />
+    );
+  }
+
+  return (
+    <HomePage
+      onConnect={(deviceId, accessCode) => {
+        setAttempt((value) => value + 1);
+        setConnection({ deviceId, accessCode, signalUrl });
+      }}
+    />
+  );
 }

@@ -11,7 +11,8 @@ remoteFuture（内部代号 **同舟 / TZ**）是一个下一代 AI 远程协同
 | 阶段 | 内容 | 状态 |
 |---|---|---|
 | P0 | 工程基础 | 完成（P0-6 Windows VM 环境受阻，见 docs/blockers.md） |
-| P1–P10 | 远程核心、安全底座、AI 执行层、人机协同、异步回放、家庭反诈、经验沉淀、语义传输、多设备、多平台发布 | 待开始 |
+| P1 | 远程核心 | 进行中（macOS 端到端已打通，Windows/移动端与身份服务待补齐） |
+| P2–P10 | 安全底座、AI 执行层、人机协同、异步回放、家庭反诈、经验沉淀、语义传输、多设备、多平台发布 | 待开始 |
 
 ## 仓库结构
 
@@ -41,6 +42,25 @@ make proto       # buf lint + 生成三种语言代码
 make bench       # 量化指标脚本
 make acceptance  # 汇总 reports/acceptance.md
 ```
+
+## 远程会话快速开始（P1）
+
+```bash
+# 1. 信令服务（WebSocket，protobuf 二进制帧）
+cargo run -p tz-signaling                    # 默认 0.0.0.0:7002，/ws 与 /health
+
+# 2. 被控端（无界面；--synthetic 使用合成画面，适合本地联调/测试）
+TZ_CONFIG_DIR=/tmp/tz-host \
+  cargo run -p tz-host -- --signal ws://127.0.0.1:7002/ws \
+  --device-id 123456789 --code abc234 --synthetic
+# 真实屏幕采集：去掉 --synthetic，并按系统提示授予屏幕录制与辅助功能权限
+
+# 3. 网页控制端
+VITE_TZ_SIGNAL_URL=ws://127.0.0.1:7002/ws pnpm dev:web
+# 打开页面，输入设备码 123456789 与访问码 abc234；也可用 ?signal=ws://... 覆盖信令地址
+```
+
+端到端测试：`make test-e2e`（自动构建二进制与 Web，启动真实信令/合成被控端，用浏览器验证访问码校验、WebRTC 画面、鼠标/键盘/文本输入、画质切换与断开）。
 
 ## 命名约定
 

@@ -1,0 +1,168 @@
+syntax = "proto3";
+
+package tz.input.v1;
+
+// 标准 104 键物理键位。左右修饰键分别建码，方便平台适配层独立处理。
+enum KeyCode {
+  KEY_CODE_UNSPECIFIED = 0;
+  KEY_CODE_ESCAPE = 1;
+  KEY_CODE_F1 = 2;
+  KEY_CODE_F2 = 3;
+  KEY_CODE_F3 = 4;
+  KEY_CODE_F4 = 5;
+  KEY_CODE_F5 = 6;
+  KEY_CODE_F6 = 7;
+  KEY_CODE_F7 = 8;
+  KEY_CODE_F8 = 9;
+  KEY_CODE_F9 = 10;
+  KEY_CODE_F10 = 11;
+  KEY_CODE_F11 = 12;
+  KEY_CODE_F12 = 13;
+  KEY_CODE_PRINT_SCREEN = 14;
+  KEY_CODE_SCROLL_LOCK = 15;
+  KEY_CODE_PAUSE = 16;
+  KEY_CODE_GRAVE = 17;
+  KEY_CODE_DIGIT_1 = 18;
+  KEY_CODE_DIGIT_2 = 19;
+  KEY_CODE_DIGIT_3 = 20;
+  KEY_CODE_DIGIT_4 = 21;
+  KEY_CODE_DIGIT_5 = 22;
+  KEY_CODE_DIGIT_6 = 23;
+  KEY_CODE_DIGIT_7 = 24;
+  KEY_CODE_DIGIT_8 = 25;
+  KEY_CODE_DIGIT_9 = 26;
+  KEY_CODE_DIGIT_0 = 27;
+  KEY_CODE_MINUS = 28;
+  KEY_CODE_EQUAL = 29;
+  KEY_CODE_BACKSPACE = 30;
+  KEY_CODE_TAB = 31;
+  KEY_CODE_Q = 32;
+  KEY_CODE_W = 33;
+  KEY_CODE_E = 34;
+  KEY_CODE_R = 35;
+  KEY_CODE_T = 36;
+  KEY_CODE_Y = 37;
+  KEY_CODE_U = 38;
+  KEY_CODE_I = 39;
+  KEY_CODE_O = 40;
+  KEY_CODE_P = 41;
+  KEY_CODE_LEFT_BRACKET = 42;
+  KEY_CODE_RIGHT_BRACKET = 43;
+  KEY_CODE_BACKSLASH = 44;
+  KEY_CODE_CAPS_LOCK = 45;
+  KEY_CODE_A = 46;
+  KEY_CODE_S = 47;
+  KEY_CODE_D = 48;
+  KEY_CODE_F = 49;
+  KEY_CODE_G = 50;
+  KEY_CODE_H = 51;
+  KEY_CODE_J = 52;
+  KEY_CODE_K = 53;
+  KEY_CODE_L = 54;
+  KEY_CODE_SEMICOLON = 55;
+  KEY_CODE_QUOTE = 56;
+  KEY_CODE_ENTER = 57;
+  KEY_CODE_LEFT_SHIFT = 58;
+  KEY_CODE_Z = 59;
+  KEY_CODE_X = 60;
+  KEY_CODE_C = 61;
+  KEY_CODE_V = 62;
+  KEY_CODE_B = 63;
+  KEY_CODE_N = 64;
+  KEY_CODE_M = 65;
+  KEY_CODE_COMMA = 66;
+  KEY_CODE_PERIOD = 67;
+  KEY_CODE_SLASH = 68;
+  KEY_CODE_RIGHT_SHIFT = 69;
+  KEY_CODE_LEFT_CTRL = 70;
+  KEY_CODE_LEFT_META = 71;
+  KEY_CODE_LEFT_ALT = 72;
+  KEY_CODE_SPACE = 73;
+  KEY_CODE_RIGHT_ALT = 74;
+  KEY_CODE_RIGHT_META = 75;
+  KEY_CODE_MENU = 76;
+  KEY_CODE_RIGHT_CTRL = 77;
+  KEY_CODE_INSERT = 78;
+  KEY_CODE_HOME = 79;
+  KEY_CODE_PAGE_UP = 80;
+  KEY_CODE_DELETE = 81;
+  KEY_CODE_END = 82;
+  KEY_CODE_PAGE_DOWN = 83;
+  KEY_CODE_ARROW_UP = 84;
+  KEY_CODE_ARROW_DOWN = 85;
+  KEY_CODE_ARROW_LEFT = 86;
+  KEY_CODE_ARROW_RIGHT = 87;
+  KEY_CODE_NUM_LOCK = 88;
+  KEY_CODE_NUMPAD_DIVIDE = 89;
+  KEY_CODE_NUMPAD_MULTIPLY = 90;
+  KEY_CODE_NUMPAD_MINUS = 91;
+  KEY_CODE_NUMPAD_PLUS = 92;
+  KEY_CODE_NUMPAD_7 = 93;
+  KEY_CODE_NUMPAD_8 = 94;
+  KEY_CODE_NUMPAD_9 = 95;
+  KEY_CODE_NUMPAD_4 = 96;
+  KEY_CODE_NUMPAD_5 = 97;
+  KEY_CODE_NUMPAD_6 = 98;
+  KEY_CODE_NUMPAD_1 = 99;
+  KEY_CODE_NUMPAD_2 = 100;
+  KEY_CODE_NUMPAD_3 = 101;
+  KEY_CODE_NUMPAD_0 = 102;
+  KEY_CODE_NUMPAD_DECIMAL = 103;
+  KEY_CODE_NUMPAD_ENTER = 104;
+}
+
+// 鼠标按键。
+enum PointerButton {
+  POINTER_BUTTON_UNSPECIFIED = 0;
+  POINTER_BUTTON_LEFT = 1;
+  POINTER_BUTTON_RIGHT = 2;
+  POINTER_BUTTON_MIDDLE = 3;
+  POINTER_BUTTON_BACK = 4;
+  POINTER_BUTTON_FORWARD = 5;
+}
+
+// 指针移动：x、y 为归一化坐标（0.0~1.0，相对于 display_id 指定的显示器）。
+message PointerMove {
+  double x = 1;
+  double y = 2;
+}
+
+// 指针按键。
+message PointerButtonEvent {
+  PointerButton button = 1;
+  bool pressed = 2;
+}
+
+// 滚轮：dx、dy 为像素滚动量。
+message PointerWheel {
+  double dx = 1;
+  double dy = 2;
+}
+
+// 物理按键事件。
+message KeyEvent {
+  KeyCode code = 1;
+  bool pressed = 2;
+}
+
+// 文本输入（含中文输入法提交的文本）。
+message TextInput {
+  string text = 1;
+}
+
+// 释放全部按键与鼠标按键，避免会话断开后卡键。
+message ReleaseAll {}
+
+// 一条输入事件，统一承载人的控制端输入（人与 AI 的动作最终都进入 Action Engine）。
+message InputEvent {
+  oneof kind {
+    PointerMove pointer_move = 1;
+    PointerButtonEvent pointer_button = 2;
+    PointerWheel pointer_wheel = 3;
+    KeyEvent key = 4;
+    TextInput text_input = 5;
+    ReleaseAll release_all = 6;
+  }
+  int64 ts_ms = 7;
+  string display_id = 8;
+}

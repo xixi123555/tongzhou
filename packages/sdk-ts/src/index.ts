@@ -6,3 +6,6 @@ export * as session from './gen/tz/session/v1/session';
 export * as events from './gen/tz/event/v1/events';
 export * as audit from './gen/tz/audit/v1/audit';
 export * as task from './gen/tz/task/v1/task';
+export * as input from './gen/tz/input/v1/input';
+export * as transportData from './gen/tz/transport/v1/data';
+export * as signaling from './gen/tz/transport/v1/signaling';

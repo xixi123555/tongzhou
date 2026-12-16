@@ -1,0 +1,310 @@
+//! 被控端进程内状态与对外操作接口：信令连接、活动会话槽与事件广播。
+//!
+//! 桌面端壳与 `tz-host` 可执行程序都通过 [`HostService`] 驱动同一套信令与 WebRTC 会话。
+
+use crate::signaling;
+use anyhow::{Context, Result};
+use std::sync::{Arc, Mutex, RwLock};
+use std::time::Instant;
+use tokio::runtime::Handle;
+use tokio::sync::{broadcast, watch};
+use tz_types::tz::transport::v1::{IceServer, QualityPreset};
+
+/// 启动被控端所需的配置快照。
+#[derive(Clone, Debug)]
+pub struct HostOptions {
+    /// 9 位数字设备码，用于信令定位。
+    pub device_id: String,
+    pub host_name: String,
+    /// 信令服务 WebSocket 地址，例如 `ws://127.0.0.1:7002/ws`。
+    pub signal_url: String,
+    /// 访问码；控制端连接时必须提供一致的访问码。
+    pub access_code: String,
+    pub allow_incoming: bool,
+    pub quality: QualityPreset,
+    pub force_software: bool,
+    /// 端到端测试使用合成画面与空注入器；生产环境必须为 false。
+    pub synthetic: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct ActiveSessionSnapshot {
+    pub session_id: String,
+    pub controller_name: String,
+    pub started_ts_ms: i64,
+}
+
+#[derive(Clone, Debug)]
+pub struct HostSnapshot {
+    pub device_id: String,
+    pub host_name: String,
+    pub access_code: String,
+    pub signal_url: String,
+    pub signal_connected: bool,
+    pub signal_error: Option<String>,
+    pub allow_incoming: bool,
+    pub quality: QualityPreset,
+    pub force_software: bool,
+    pub active_session: Option<ActiveSessionSnapshot>,
+}
+
+/// 供 UI 订阅的状态变化事件。
+#[derive(Clone, Debug)]
+pub enum HostEvent {
+    StateChanged,
+    SessionStarted { session_id: String, controller_name: String },
+    SessionEnded { session_id: String, reason: String },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct SignalState {
+    pub connected: bool,
+    pub error: Option<String>,
+}
+
+pub(crate) struct ActiveSessionSlot {
+    pub session_id: String,
+    pub controller_name: String,
+    pub cancel: watch::Sender<bool>,
+    pub created_at: Instant,
+    /// 是否已收到该会话的 SDP Offer（未收到前仍是待处理占位）。
+    pub started: bool,
+}
+
+pub(crate) struct HostShared {
+    pub device_id: String,
+    pub host_name: String,
+    pub synthetic: bool,
+    pub force_software: bool,
+    pub access_code: RwLock<String>,
+    pub allow_incoming: RwLock<bool>,
+    pub signal_url: RwLock<String>,
+    pub quality: RwLock<QualityPreset>,
+    pub ice_servers: RwLock<Vec<IceServer>>,
+    pub signal_state: Mutex<SignalState>,
+    pub active: Mutex<Option<ActiveSessionSlot>>,
+    pub events: broadcast::Sender<HostEvent>,
+    pub shutdown: watch::Sender<bool>,
+}
+
+impl HostShared {
+    pub(crate) fn effective_access_code(&self) -> String {
+        self.access_code.read().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    pub(crate) fn signal_url(&self) -> String {
+        self.signal_url.read().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    pub(crate) fn ice_servers(&self) -> Vec<IceServer> {
+        self.ice_servers.read().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    pub(crate) fn initial_quality(&self) -> QualityPreset {
+        *self.quality.read().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub(crate) fn incoming_allowed(&self) -> bool {
+        *self.allow_incoming.read().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub(crate) fn publish(&self, event: HostEvent) {
+        let _ = self.events.send(event);
+    }
+
+    pub(crate) fn set_signal_state(&self, connected: bool, error: Option<String>) {
+        let changed = {
+            let mut state = self.signal_state.lock().unwrap_or_else(|e| e.into_inner());
+            let next = SignalState { connected, error };
+            if *state == next {
+                false
+            } else {
+                *state = next;
+                true
+            }
+        };
+        if changed {
+            self.publish(HostEvent::StateChanged);
+        }
+    }
+
+    /// 为一次已通过访问码校验的连接请求占位；已有会话或待处理请求时返回 None。
+    pub(crate) fn reserve_active(
+        &self,
+        session_id: String,
+        controller_name: String,
+    ) -> Option<watch::Receiver<bool>> {
+        let mut active = self.active.lock().unwrap_or_else(|e| e.into_inner());
+        if active.is_some() {
+            return None;
+        }
+        let (cancel_tx, cancel_rx) = watch::channel(false);
+        *active = Some(ActiveSessionSlot {
+            session_id,
+            controller_name,
+            cancel: cancel_tx,
+            created_at: Instant::now(),
+            started: false,
+        });
+        Some(cancel_rx)
+    }
+
+    /// 收到 SessionOffer 后把占位标记为已开始，并返回取消句柄。
+    pub(crate) fn start_reserved(&self, session_id: &str) -> Option<(watch::Receiver<bool>, String)> {
+        let mut active = self.active.lock().unwrap_or_else(|e| e.into_inner());
+        let slot = active.as_mut()?;
+        if slot.session_id != session_id || slot.started {
+            return None;
+        }
+        slot.started = true;
+        Some((slot.cancel.subscribe(), slot.controller_name.clone()))
+    }
+
+    pub(crate) fn cancel_session(&self, session_id: &str) {
+        let active = self.active.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(slot) = active.as_ref() {
+            if slot.session_id == session_id {
+                let _ = slot.cancel.send(true);
+            }
+        }
+    }
+
+    pub(crate) fn cancel_all(&self, reason: &str) {
+        let mut active = self.active.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(slot) = active.take() {
+            let _ = slot.cancel.send(true);
+            self.publish(HostEvent::SessionEnded { session_id: slot.session_id, reason: reason.to_owned() });
+        }
+    }
+
+    /// 清掉长时间未收到 Offer 的待处理占位，避免被一次失败的连接请求永久占用。
+    pub(crate) fn expire_pending(&self) {
+        let mut active = self.active.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(slot) = active.as_ref() {
+            if !slot.started && slot.created_at.elapsed().as_secs() > 15 {
+                if let Some(slot) = active.take() {
+                    let _ = slot.cancel.send(true);
+                    drop(active);
+                    self.publish(HostEvent::SessionEnded {
+                        session_id: slot.session_id,
+                        reason: "offer_timeout".into(),
+                    });
+                }
+            }
+        }
+    }
+
+    pub(crate) fn finish_session(&self, session_id: &str, reason: &str) {
+        let removed = {
+            let mut active = self.active.lock().unwrap_or_else(|e| e.into_inner());
+            if active.as_ref().is_some_and(|slot| slot.session_id == session_id) {
+                active.take()
+            } else {
+                None
+            }
+        };
+        if let Some(slot) = removed {
+            self.publish(HostEvent::SessionEnded { session_id: slot.session_id, reason: reason.to_owned() });
+        }
+    }
+
+    pub(crate) fn snapshot(&self) -> HostSnapshot {
+        let signal = self.signal_state.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let active = self.active.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|slot| {
+            ActiveSessionSnapshot {
+                session_id: slot.session_id.clone(),
+                controller_name: slot.controller_name.clone(),
+                started_ts_ms: now_ms(),
+            }
+        });
+        HostSnapshot {
+            device_id: self.device_id.clone(),
+            host_name: self.host_name.clone(),
+            access_code: self.effective_access_code(),
+            signal_url: self.signal_url(),
+            signal_connected: signal.connected,
+            signal_error: signal.error,
+            allow_incoming: self.incoming_allowed(),
+            quality: self.initial_quality(),
+            force_software: self.force_software,
+            active_session: active,
+        }
+    }
+}
+
+/// 被控端服务句柄；克隆代价很低，可在多个任务间共享。
+#[derive(Clone)]
+pub struct HostService {
+    shared: Arc<HostShared>,
+}
+
+impl HostService {
+    /// 在给定的 tokio 运行时上启动信令任务。
+    pub fn start(options: HostOptions, runtime: &Handle) -> Result<Self> {
+        validate_device_id(&options.device_id).context("设备码必须是 9 位数字")?;
+        let (events, _) = broadcast::channel(64);
+        let (shutdown, _) = watch::channel(false);
+        let shared = Arc::new(HostShared {
+            device_id: options.device_id,
+            host_name: options.host_name,
+            synthetic: options.synthetic,
+            force_software: options.force_software,
+            access_code: RwLock::new(options.access_code),
+            allow_incoming: RwLock::new(options.allow_incoming),
+            signal_url: RwLock::new(options.signal_url),
+            quality: RwLock::new(options.quality),
+            ice_servers: RwLock::new(Vec::new()),
+            signal_state: Mutex::new(SignalState { connected: false, error: None }),
+            active: Mutex::new(None),
+            events,
+            shutdown,
+        });
+        let task_shared = shared.clone();
+        runtime.spawn(async move {
+            signaling::run(task_shared).await;
+        });
+        Ok(Self { shared })
+    }
+
+    pub fn snapshot(&self) -> HostSnapshot {
+        self.shared.snapshot()
+    }
+
+    pub fn events(&self) -> broadcast::Receiver<HostEvent> {
+        self.shared.events.subscribe()
+    }
+
+    pub fn set_quality(&self, quality: QualityPreset) {
+        *self.shared.quality.write().unwrap_or_else(|e| e.into_inner()) = quality;
+    }
+
+    pub fn set_allow_incoming(&self, allow: bool) {
+        *self.shared.allow_incoming.write().unwrap_or_else(|e| e.into_inner()) = allow;
+    }
+
+    /// 主动结束当前会话。
+    pub fn disconnect_active(&self) {
+        self.shared.cancel_all("host_stopped");
+    }
+
+    /// 停止被控端服务：取消会话并结束信令任务。
+    pub fn stop(&self) {
+        self.shared.cancel_all("host_stopped");
+        let _ = self.shared.shutdown.send(true);
+    }
+}
+
+fn validate_device_id(device_id: &str) -> Result<()> {
+    anyhow::ensure!(
+        device_id.len() == 9 && device_id.chars().all(|c| c.is_ascii_digit()),
+        "设备码必须是 9 位数字"
+    );
+    Ok(())
+}
+
+pub(crate) fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_millis() as i64)
+        .unwrap_or(0)
+}

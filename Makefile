@@ -3,7 +3,7 @@ SHELL := /bin/bash
 
 COMPOSE := docker compose -f deploy/docker-compose.dev.yml
 
-.PHONY: help deps dev down health lint test bench acceptance proto
+.PHONY: help deps dev down health lint test bench acceptance proto test-e2e
 
 help:
 	@echo "remoteFuture 开发命令："
@@ -47,3 +47,17 @@ bench:
 
 acceptance:
 	node scripts/acceptance.mjs
+
+test-e2e:
+	cargo build -p tz-signaling -p tz-host
+	pnpm --filter @remotefuture/web build
+	pnpm --filter @remotefuture/e2e e2e
+
+dev-signaling:
+	cargo run -p tz-signaling
+
+dev-host:
+	TZ_CONFIG_DIR=/tmp/tz-host cargo run -p tz-host -- --synthetic --code abc234
+
+dev-web:
+	pnpm dev:web

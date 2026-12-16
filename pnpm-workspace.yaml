@@ -2,6 +2,7 @@ packages:
   - apps/*
   - packages/ui
   - packages/sdk-ts
+  - packages/e2e
 allowBuilds:
   '@bufbuild/buf': true
   esbuild: true

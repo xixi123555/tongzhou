@@ -1,0 +1,128 @@
+syntax = "proto3";
+
+package tz.transport.v1;
+
+// 信令错误码；用户可见提示由客户端映射为可操作文案，不直接展示错误码。
+enum SignalErrorCode {
+  SIGNAL_ERROR_CODE_UNSPECIFIED = 0;
+  SIGNAL_ERROR_CODE_INVALID_REQUEST = 1;
+  SIGNAL_ERROR_CODE_AUTH_FAILED = 2;
+  SIGNAL_ERROR_CODE_DEVICE_OFFLINE = 3;
+  SIGNAL_ERROR_CODE_REJECTED = 4;
+  SIGNAL_ERROR_CODE_BUSY = 5;
+  SIGNAL_ERROR_CODE_TIMEOUT = 6;
+  SIGNAL_ERROR_CODE_INTERNAL = 7;
+}
+
+// ICE 服务器配置。
+message IceServer {
+  repeated string urls = 1;
+  string username = 2;
+  string credential = 3;
+}
+
+// 被控端向信令服务登记。
+message HostRegister {
+  string device_id = 1;
+  string device_token = 2;
+  string name = 3;
+  uint32 protocol_version = 4;
+}
+
+// 被控端登记成功。
+message HostRegistered {
+  string device_id = 1;
+  repeated IceServer ice_servers = 2;
+  int64 expires_ts_ms = 3;
+}
+
+// 被控端心跳（15 秒一次）。
+message HostHeartbeat {
+  int64 ts_ms = 1;
+}
+
+// 心跳应答。
+message HostHeartbeatAck {
+  int64 ts_ms = 1;
+}
+
+// 控制端请求连接被控端。
+message ConnectRequest {
+  string request_id = 1;
+  string device_id = 2;
+  string access_code = 3;
+  string controller_name = 4;
+  string controller_token = 5;
+}
+
+// 被控端对连接请求的应答。
+message ConnectResult {
+  string request_id = 1;
+  bool accepted = 2;
+  string reason = 3;
+  string session_id = 4;
+  string host_name = 5;
+}
+
+// 控制端 SDP Offer。
+message SessionOffer {
+  string session_id = 1;
+  string sdp = 2;
+  string controller_name = 3;
+  string target_device_id = 4;
+}
+
+// 被控端 SDP Answer。
+message SessionAnswer {
+  string session_id = 1;
+  string sdp = 2;
+}
+
+// ICE 候选；from 为 host 或 controller。
+message IceCandidate {
+  string session_id = 1;
+  string candidate = 2;
+  string sdp_mid = 3;
+  int32 sdp_mline_index = 4;
+  string from = 5;
+}
+
+// 结束会话。
+message SessionEnd {
+  string session_id = 1;
+  string reason = 2;
+}
+
+// 获取 ICE 配置。
+message GetIceRequest {}
+
+// ICE 配置应答。
+message IceConfig {
+  repeated IceServer ice_servers = 1;
+}
+
+// 通用错误。
+message ErrorMessage {
+  SignalErrorCode code = 1;
+  string message = 2;
+  string request_id = 3;
+}
+
+// 信令 WebSocket 二进制帧消息（protobuf 编码）。
+message SignalingMessage {
+  oneof kind {
+    HostRegister host_register = 1;
+    HostRegistered host_registered = 2;
+    HostHeartbeat host_heartbeat = 3;
+    HostHeartbeatAck host_heartbeat_ack = 4;
+    ConnectRequest connect_request = 5;
+    ConnectResult connect_result = 6;
+    SessionOffer session_offer = 7;
+    SessionAnswer session_answer = 8;
+    IceCandidate ice_candidate = 9;
+    SessionEnd session_end = 10;
+    ErrorMessage error = 11;
+    GetIceRequest get_ice = 12;
+    IceConfig ice_config = 13;
+  }
+}

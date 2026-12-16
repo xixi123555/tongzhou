@@ -25,3 +25,9 @@
 - 现象：`.github/workflows/ci.yml` 需要推送到 GitHub 后由 GitHub Actions 在 ubuntu/macos/windows 三平台运行；当前无远程仓库（见 B-1），本机无法代替 windows-latest/ubuntu-latest 运行。
 - 已处理：本机 macOS 上完整执行了 `make lint`、`make test`、`make proto`、`buf lint`、`buf breaking`、Storybook 构建、Python SDK 检查，均通过；Windows 交叉目标 `x86_64-pc-windows-gnu` 已安装，可作为后续编译检查。
 - 建议：仓库推送到 GitHub 后确认 CI 矩阵变绿；Windows 侧由 CI 或 P0-6 VM 主机补齐。
+
+## B-5 P1 Windows 真机/VM 项待验证（P1-1、P1-4、P1-5）
+
+- 现象：P1-1 的 Windows Graphics Capture（当前实现为 DXGI Desktop Duplication 回退）、P1-4 的 UAC 安全桌面/锁屏输入、P1-5 的 Windows 服务/托盘/安装包/DPAPI 密钥存储无法在 macOS 上实测；P1-6 的账号与设备服务、P1-8 的 Tauri Mobile 尚未实现。
+- 已处理：macOS 路径（ScreenCaptureKit 采集、VideoToolbox/OpenH264 编解码、CGEvent 输入注入、tray 之外的 hostd CLI）已实现并通过单元测试与浏览器 E2E；Windows 采集/输入代码按 cfg 保留并编译检查。
+- 建议：在 P0-6 的 Windows VM 主机上执行 P1 的 Windows 验收；NAT 矩阵、带宽/延迟基准需要先补齐 `bench/network`、`bench/latency` 脚本与多机网络环境。

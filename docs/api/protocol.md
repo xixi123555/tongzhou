@@ -12,6 +12,8 @@
 | `tz.event.v1` | `proto/tz/event/v1/events.proto` | 会话事件流、审批卡片、交接请求、反诈告警 |
 | `tz.audit.v1` | `proto/tz/audit/v1/audit.proto` | 审计记录与校验结果 |
 | `tz.task.v1` | `proto/tz/task/v1/task.proto` | 异步任务与状态机 |
+| `tz.input.v1` | `proto/tz/input/v1/input.proto` | 104 键 KeyCode、鼠标/键盘/文本/滚轮输入事件（归一化坐标） |
+| `tz.transport.v1` | `proto/tz/transport/v1/signaling.proto`、`data.proto` | WebSocket 信令（登记、连接请求、Offer/Answer、ICE、TURN 配置）、DataChannel 信封（输入、画质、关键帧、剪贴板、Ping/Pong、统计） |
 
 事件流独立为 `tz.event.v1`：betterproto 的 Python 插件对同一 proto 包输出单个 `__init__.py`，若把 `events.proto` 放在 `tz.session.v1` 会覆盖会话消息。字段语义与实施方案 6.8 一致。
 
@@ -36,4 +38,5 @@ make proto   # buf lint + 生成 Rust / TS / Python
 
 - `buf lint`：0 问题。`buf.yaml` 豁免 `ENUM_VALUE_PREFIX` / `ENUM_ZERO_VALUE_SUFFIX`，因为实施方案 6.3 把 `RiskLevel` 枚举值定义为 `LOW/MEDIUM/HIGH/CRITICAL`。
 - `buf breaking --against '.git#branch=main'`：CI 启用，防止删除或复用已发布字段号。
+- 传输与输入协议在 `crates/tz-transport`、`crates/tz-input` 有额外往返测试。
 - 三语言序列化往返测试：`crates/tz-types/tests/protocol.rs`、`packages/sdk-ts/test/protocol.test.ts`、`packages/sdk-py/tests/test_protocol.py`。

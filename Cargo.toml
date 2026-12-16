@@ -11,7 +11,10 @@ publish = false
 
 [workspace.dependencies]
 anyhow = "1"
+axum = { version = "0.8", features = ["ws"] }
+directories = "6"
 base64 = "0.22"
+ring = "0.17"
 hex = "0.4"
 prost = "0.13"
 prost-types = "0.13"
@@ -26,6 +29,13 @@ opentelemetry = { version = "0.33", default-features = false, features = ["trace
 opentelemetry_sdk = { version = "0.33", default-features = false, features = ["trace", "metrics"] }
 opentelemetry-otlp = { version = "0.33", default-features = false, features = ["trace", "metrics", "http-proto", "reqwest-blocking-client"] }
 tracing-opentelemetry = "0.34"
+async-trait = "0.1"
+bytes = "1"
+futures-util = "0.3"
+rand = "0.8"
+rtc = "=0.21.4"
+tokio-tungstenite = { version = "=0.30.0", default-features = false, features = ["connect", "handshake", "rustls-tls-webpki-roots"] }
+webrtc = { version = "=0.21.4", default-features = false, features = ["runtime-tokio", "crypto-ring"] }
 tz-telemetry = { path = "crates/tz-telemetry" }
 
 [profile.release]
@@ -33,3 +43,9 @@ opt-level = 3
 lto = "fat"
 codegen-units = 1
 strip = true
+
+[patch.crates-io]
+# 上游 apple-metal 0.10.4 的 Swift 桥在 macOS 26 SDK 才提供 MTLTensor / reductionMode；
+# Xcode 16.4（SDK 15.5）无法编译。这里仅用编译器版本守卫这两处可选 API，
+# 不影响 ScreenCaptureKit 采集链路。
+apple-metal = { path = "vendor/apple-metal" }

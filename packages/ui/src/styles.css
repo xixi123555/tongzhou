@@ -1,37 +1,6 @@
 @import 'tailwindcss';
-@import './tokens.generated.css';
+@import './theme.css';
 
 @source "./**/*.{ts,tsx}";
-
-@layer base {
-  html {
-    font-family: var(--font-sans);
-  }
-
-  body {
-    margin: 0;
-    background-color: var(--tz-bg);
-    color: var(--tz-text);
-    font-size: var(--text-sm);
-    line-height: var(--text-sm--line-height);
-    -webkit-font-smoothing: antialiased;
-  }
-
-  code,
-  kbd,
-  samp,
-  pre {
-    font-family: var(--font-mono);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
-      scroll-behavior: auto !important;
-    }
-  }
-}
+@source "../../../apps/client/src/**/*.{ts,tsx}";
+@source "../../../apps/web/src/**/*.{ts,tsx}";

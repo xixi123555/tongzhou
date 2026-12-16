@@ -9,3 +9,6 @@ publish.workspace = true
 path = "src/lib.rs"
 
 [dependencies]
+prost.workspace = true
+rtc.workspace = true
+tz-types = { path = "../tz-types" }

@@ -1,4 +1,2 @@
-// remoteFuture 控制端外壳（P0 仅占位，P0-4 接入设计系统）。
-export function App() {
-  return <main>remoteFuture</main>;
-}
+// Web 控制端复用 apps/client 的同一套 React 界面。
+export { App } from '../../client/src/App';

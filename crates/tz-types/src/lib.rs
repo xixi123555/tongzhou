@@ -26,6 +26,20 @@ pub mod tz {
         }
     }
 
+    /// `tz.input.v1`：控制端输入事件。
+    pub mod input {
+        pub mod v1 {
+            include!("gen/tz/input/v1/tz.input.v1.rs");
+        }
+    }
+
+    /// `tz.transport.v1`：信令与 DataChannel 消息。
+    pub mod transport {
+        pub mod v1 {
+            include!("gen/tz/transport/v1/tz.transport.v1.rs");
+        }
+    }
+
     /// `tz.event.v1`：会话事件流。
     pub mod event {
         pub mod v1 {

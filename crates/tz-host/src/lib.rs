@@ -1,4 +1,13 @@
-//! 被控端可执行程序：服务、托盘与平台适配。
+//! 被控端：信令客户端、WebRTC 会话、采集编码媒体管线、输入注入与可观测性接入。
+
+pub mod config;
+mod media;
+mod service;
+mod session;
+mod signaling;
+
+pub use config::{load_or_create, HostConfig};
+pub use service::{HostEvent, HostOptions, HostService, HostSnapshot};
 
 /// 服务名，用于日志、指标与 trace 资源属性。
 pub const SERVICE_NAME: &str = "host";

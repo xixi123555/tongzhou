@@ -1,0 +1,214 @@
+//! 无界面被控端 + 信令服务集成测试（不建立 WebRTC）：验证访问码校验、占位与会话清理。
+
+use futures_util::{SinkExt, StreamExt};
+use prost::Message as _;
+use tokio_tungstenite::tungstenite::Message as WsMessage;
+use tz_host::{HostOptions, HostService};
+use tz_signaling::SignalingConfig;
+use tz_types::tz::transport::v1::signaling_message::Kind;
+use tz_types::tz::transport::v1::QualityPreset;
+use tz_types::tz::transport::v1::{ConnectRequest, HostRegister, SessionEnd, SessionOffer, SignalingMessage};
+
+async fn send(
+    sink: &mut futures_util::stream::SplitSink<
+        tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>,
+        WsMessage,
+    >,
+    kind: Kind,
+) {
+    let message = SignalingMessage { kind: Some(kind) };
+    sink.send(WsMessage::Binary(message.encode_to_vec().into())).await.expect("发送失败");
+}
+
+async fn recv(
+    stream: &mut futures_util::stream::SplitStream<
+        tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>,
+    >,
+) -> SignalingMessage {
+    let frame = tokio::time::timeout(std::time::Duration::from_secs(5), stream.next())
+        .await
+        .expect("等待信令超时")
+        .expect("信令流结束")
+        .expect("读取失败");
+    match frame {
+        WsMessage::Binary(bytes) => {
+            <SignalingMessage as prost::Message>::decode(bytes.as_ref()).expect("解码失败")
+        }
+        other => panic!("期望二进制帧，收到 {other:?}"),
+    }
+}
+
+async fn wait_host_online(service: &HostService) {
+    for _ in 0..100 {
+        if service.snapshot().signal_connected {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    panic!("被控端未在时限内上线");
+}
+
+#[tokio::test]
+async fn host_accepts_matching_code_and_rejects_wrong_code() {
+    let server = tz_signaling::bind("127.0.0.1:0".parse().unwrap(), SignalingConfig::default())
+        .await
+        .expect("启动信令失败");
+    let addr = server.addr;
+    let service = HostService::start(
+        HostOptions {
+            device_id: "123456789".to_owned(),
+            host_name: "测试主机".to_owned(),
+            signal_url: format!("ws://{addr}/ws"),
+            access_code: "abc234".to_owned(),
+            allow_incoming: true,
+            quality: QualityPreset::Auto,
+            force_software: true,
+            synthetic: true,
+        },
+        &tokio::runtime::Handle::current(),
+    )
+    .expect("启动被控端失败");
+    wait_host_online(&service).await;
+
+    let (mut sink, mut stream) = {
+        let (ws, _) = tokio_tungstenite::connect_async(format!("ws://{addr}/ws")).await.expect("连接失败");
+        ws.split()
+    };
+
+    // 访问码错误 -> invalid_code
+    send(
+        &mut sink,
+        Kind::ConnectRequest(ConnectRequest {
+            request_id: "r1".into(),
+            device_id: "123456789".into(),
+            access_code: "wrong".into(),
+            controller_name: "测试".into(),
+            controller_token: String::new(),
+        }),
+    )
+    .await;
+    match recv(&mut stream).await.kind {
+        Some(Kind::ConnectResult(result)) => {
+            assert!(!result.accepted);
+            assert_eq!(result.reason, "invalid_code");
+        }
+        other => panic!("期望 ConnectResult，收到 {other:?}"),
+    }
+
+    // 访问码正确 -> accepted，带 session_id
+    send(
+        &mut sink,
+        Kind::ConnectRequest(ConnectRequest {
+            request_id: "r2".into(),
+            device_id: "123456789".into(),
+            access_code: "abc234".into(),
+            controller_name: "测试".into(),
+            controller_token: String::new(),
+        }),
+    )
+    .await;
+    let session_id = match recv(&mut stream).await.kind {
+        Some(Kind::ConnectResult(result)) => {
+            assert!(result.accepted, "拒绝原因: {}", result.reason);
+            assert_eq!(result.host_name, "测试主机");
+            result.session_id
+        }
+        other => panic!("期望 ConnectResult，收到 {other:?}"),
+    };
+    assert!(!session_id.is_empty());
+    assert!(service.snapshot().active_session.is_some());
+
+    // 第二个请求在占位期间应收到 busy
+    send(
+        &mut sink,
+        Kind::ConnectRequest(ConnectRequest {
+            request_id: "r3".into(),
+            device_id: "123456789".into(),
+            access_code: "abc234".into(),
+            controller_name: "第二个".into(),
+            controller_token: String::new(),
+        }),
+    )
+    .await;
+    match recv(&mut stream).await.kind {
+        Some(Kind::ConnectResult(result)) => {
+            assert!(!result.accepted);
+            assert_eq!(result.reason, "busy");
+        }
+        other => panic!("期望 ConnectResult，收到 {other:?}"),
+    }
+
+    // 发送一个无效 Offer：会话任务失败并回发 SessionEnd，占位被清理。
+    send(
+        &mut sink,
+        Kind::SessionOffer(SessionOffer {
+            session_id: session_id.clone(),
+            sdp: "invalid sdp".into(),
+            controller_name: "测试".into(),
+            target_device_id: "123456789".into(),
+        }),
+    )
+    .await;
+    let ended = recv(&mut stream).await;
+    match ended.kind {
+        Some(Kind::SessionEnd(end)) => assert_eq!(end.session_id, session_id),
+        other => panic!("期望 SessionEnd，收到 {other:?}"),
+    }
+    for _ in 0..100 {
+        if service.snapshot().active_session.is_none() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert!(service.snapshot().active_session.is_none());
+
+    // 占位清理后可以再次接受连接；被控端主动断开触发 SessionEnd。
+    send(
+        &mut sink,
+        Kind::ConnectRequest(ConnectRequest {
+            request_id: "r4".into(),
+            device_id: "123456789".into(),
+            access_code: "abc234".into(),
+            controller_name: "测试".into(),
+            controller_token: String::new(),
+        }),
+    )
+    .await;
+    let session_id = match recv(&mut stream).await.kind {
+        Some(Kind::ConnectResult(result)) => {
+            assert!(result.accepted);
+            result.session_id
+        }
+        other => panic!("期望 ConnectResult，收到 {other:?}"),
+    };
+    send(&mut sink, Kind::SessionEnd(SessionEnd { session_id, reason: "controller_done".into() })).await;
+
+    // 清理资源：停止被控端与信令服务。
+    service.stop();
+    server.shutdown();
+    server.wait().await;
+}
+
+#[tokio::test]
+async fn host_registration_requires_nine_digit_device_id() {
+    let result = HostService::start(
+        HostOptions {
+            device_id: "abc".into(),
+            host_name: "x".into(),
+            signal_url: "ws://127.0.0.1:1/ws".into(),
+            access_code: "abc234".into(),
+            allow_incoming: true,
+            quality: QualityPreset::Auto,
+            force_software: true,
+            synthetic: true,
+        },
+        &tokio::runtime::Handle::current(),
+    );
+    assert!(result.is_err());
+    let _ = HostRegister {
+        device_id: String::new(),
+        device_token: String::new(),
+        name: String::new(),
+        protocol_version: 1,
+    };
+}

@@ -1,0 +1,64 @@
+syntax = "proto3";
+
+package tz.transport.v1;
+
+import "tz/input/v1/input.proto";
+
+// 画质档位。
+enum QualityPreset {
+  QUALITY_PRESET_UNSPECIFIED = 0;
+  QUALITY_PRESET_AUTO = 1;
+  QUALITY_PRESET_SMOOTH = 2;
+  QUALITY_PRESET_HD = 3;
+  QUALITY_PRESET_ORIGINAL = 4;
+}
+
+// 切换画质。
+message QualityRequest {
+  QualityPreset preset = 1;
+}
+
+// 请求编码器立刻产生关键帧。
+message KeyframeRequest {}
+
+// 剪贴板同步（文本或 PNG 图片）。
+message ClipboardSync {
+  oneof content {
+    string text = 1;
+    bytes image_png = 2;
+  }
+  int64 ts_ms = 3;
+}
+
+// 延迟探测。
+message Ping {
+  int64 ts_ms = 1;
+}
+
+// 延迟探测应答。
+message Pong {
+  int64 ts_ms = 1;
+  int64 host_ts_ms = 2;
+}
+
+// 视频/会话统计（被控端上报）。
+message StatsReport {
+  double fps = 1;
+  double bitrate_kbps = 2;
+  uint32 width = 3;
+  uint32 height = 4;
+  double rtt_ms = 5;
+}
+
+// control 与 input DataChannel 共用的消息信封。
+message DataMessage {
+  oneof kind {
+    tz.input.v1.InputEvent input = 1;
+    QualityRequest quality = 2;
+    KeyframeRequest keyframe_request = 3;
+    ClipboardSync clipboard = 4;
+    Ping ping = 5;
+    Pong pong = 6;
+    StatsReport stats = 7;
+  }
+}
