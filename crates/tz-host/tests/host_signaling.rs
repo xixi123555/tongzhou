@@ -212,3 +212,74 @@ async fn host_registration_requires_nine_digit_device_id() {
         protocol_version: 1,
     };
 }
+
+#[tokio::test]
+async fn emergency_stop_rejects_new_connections_until_local_reset() {
+    let server = tz_signaling::bind("127.0.0.1:0".parse().unwrap(), SignalingConfig::default())
+        .await
+        .expect("启动信令失败");
+    let addr = server.addr;
+    let service = HostService::start(
+        HostOptions {
+            device_id: "111222333".to_owned(),
+            host_name: "急停测试主机".to_owned(),
+            signal_url: format!("ws://{addr}/ws"),
+            access_code: "abc234".to_owned(),
+            allow_incoming: true,
+            quality: QualityPreset::Auto,
+            force_software: true,
+            synthetic: true,
+        },
+        &tokio::runtime::Handle::current(),
+    )
+    .expect("启动被控端失败");
+    wait_host_online(&service).await;
+    let (mut sink, mut stream) = {
+        let (ws, _) = tokio_tungstenite::connect_async(format!("ws://{addr}/ws")).await.expect("连接失败");
+        ws.split()
+    };
+
+    service.emergency_stop();
+    assert!(service.is_emergency_stopped());
+    send(
+        &mut sink,
+        Kind::ConnectRequest(ConnectRequest {
+            request_id: "stopped-1".into(),
+            device_id: "111222333".into(),
+            access_code: "abc234".into(),
+            controller_name: "测试".into(),
+            controller_token: String::new(),
+        }),
+    )
+    .await;
+    match recv(&mut stream).await.kind {
+        Some(Kind::ConnectResult(result)) => {
+            assert!(!result.accepted);
+            assert_eq!(result.reason, "stopped");
+        }
+        other => panic!("期望 ConnectResult，收到 {other:?}"),
+    }
+
+    service.reset_emergency_stop();
+    assert!(!service.is_emergency_stopped());
+    send(
+        &mut sink,
+        Kind::ConnectRequest(ConnectRequest {
+            request_id: "resumed-1".into(),
+            device_id: "111222333".into(),
+            access_code: "abc234".into(),
+            controller_name: "测试".into(),
+            controller_token: String::new(),
+        }),
+    )
+    .await;
+    match recv(&mut stream).await.kind {
+        Some(Kind::ConnectResult(result)) => {
+            assert!(result.accepted, "拒绝原因: {}", result.reason);
+        }
+        other => panic!("期望 ConnectResult，收到 {other:?}"),
+    }
+    service.stop();
+    server.shutdown();
+    server.wait().await;
+}

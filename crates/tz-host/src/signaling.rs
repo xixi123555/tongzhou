@@ -203,6 +203,10 @@ fn handle_connect_request(
     out_tx: &mpsc::UnboundedSender<SignalingMessage>,
     request: tz_types::tz::transport::v1::ConnectRequest,
 ) {
+    if shared.emergency_stopped() {
+        let _ = out_tx.send(connect_result(request.request_id, false, "stopped", "", &shared.host_name));
+        return;
+    }
     if !shared.incoming_allowed() {
         let _ = out_tx.send(connect_result(request.request_id, false, "disabled", "", &shared.host_name));
         return;

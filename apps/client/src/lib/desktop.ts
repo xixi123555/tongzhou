@@ -11,6 +11,7 @@ export interface DesktopHostSnapshot {
   allowIncoming: boolean;
   quality: string;
   forceSoftware: boolean;
+  emergencyStopped: boolean;
   activeSession: { sessionId: string; controllerName: string; startedTsMs: number } | null;
 }
 

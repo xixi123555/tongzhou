@@ -45,9 +45,11 @@ pub fn run() {
 
 fn setup_tray(app: &mut tauri::App) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "显示主窗口", true, None::<&str>)?;
+    let emergency = MenuItem::with_id(app, "emergency", "紧急停止远程协助", true, None::<&str>)?;
+    let resume = MenuItem::with_id(app, "resume", "恢复远程协助", true, None::<&str>)?;
     let disconnect = MenuItem::with_id(app, "disconnect", "断开当前会话", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "退出 remoteFuture", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&show, &disconnect, &quit])?;
+    let menu = Menu::with_items(app, &[&show, &emergency, &resume, &disconnect, &quit])?;
     let mut builder = TrayIconBuilder::with_id("main-tray")
         .menu(&menu)
         .tooltip("remoteFuture")
@@ -56,6 +58,16 @@ fn setup_tray(app: &mut tauri::App) -> tauri::Result<()> {
                 if let Some(window) = app.get_webview_window("main") {
                     let _ = window.show();
                     let _ = window.set_focus();
+                }
+            }
+            "emergency" => {
+                if let Some(state) = app.try_state::<AppState>() {
+                    state.host.emergency_stop();
+                }
+            }
+            "resume" => {
+                if let Some(state) = app.try_state::<AppState>() {
+                    state.host.reset_emergency_stop();
                 }
             }
             "disconnect" => {

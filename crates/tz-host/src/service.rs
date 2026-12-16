@@ -5,6 +5,7 @@
 use crate::signaling;
 use anyhow::{Context, Result};
 use serde::Serialize;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Instant;
 use tokio::runtime::Handle;
@@ -49,6 +50,7 @@ pub struct HostSnapshot {
     #[serde(serialize_with = "serialize_quality")]
     pub quality: QualityPreset,
     pub force_software: bool,
+    pub emergency_stopped: bool,
     pub active_session: Option<ActiveSessionSnapshot>,
 }
 
@@ -100,6 +102,8 @@ pub(crate) struct HostShared {
     pub ice_servers: RwLock<Vec<IceServer>>,
     pub signal_state: Mutex<SignalState>,
     pub active: Mutex<Option<ActiveSessionSlot>>,
+    /// 急停后为 true：拒绝新连接，直到本地用户显式复位（重新授权）。
+    pub emergency_stopped: AtomicBool,
     pub events: broadcast::Sender<HostEvent>,
     pub shutdown: watch::Sender<bool>,
 }
@@ -119,6 +123,10 @@ impl HostShared {
 
     pub(crate) fn initial_quality(&self) -> QualityPreset {
         *self.quality.read().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub(crate) fn emergency_stopped(&self) -> bool {
+        self.emergency_stopped.load(Ordering::SeqCst)
     }
 
     pub(crate) fn incoming_allowed(&self) -> bool {
@@ -244,6 +252,7 @@ impl HostShared {
             allow_incoming: self.incoming_allowed(),
             quality: self.initial_quality(),
             force_software: self.force_software,
+            emergency_stopped: self.emergency_stopped(),
             active_session: active,
         }
     }
@@ -273,6 +282,7 @@ impl HostService {
             ice_servers: RwLock::new(Vec::new()),
             signal_state: Mutex::new(SignalState { connected: false, error: None }),
             active: Mutex::new(None),
+            emergency_stopped: AtomicBool::new(false),
             events,
             shutdown,
         });
@@ -302,6 +312,23 @@ impl HostService {
     /// 主动结束当前会话。
     pub fn disconnect_active(&self) {
         self.shared.cancel_all("host_stopped");
+    }
+
+    /// 急停：立即取消所有会话并进入 STOPPED 状态，必须由本地用户复位后才能再次连接。
+    pub fn emergency_stop(&self) {
+        self.shared.emergency_stopped.store(true, Ordering::SeqCst);
+        self.shared.cancel_all("emergency_stop");
+        self.shared.publish(HostEvent::StateChanged);
+    }
+
+    /// 本地用户重新授权，解除急停状态。
+    pub fn reset_emergency_stop(&self) {
+        self.shared.emergency_stopped.store(false, Ordering::SeqCst);
+        self.shared.publish(HostEvent::StateChanged);
+    }
+
+    pub fn is_emergency_stopped(&self) -> bool {
+        self.shared.emergency_stopped()
     }
 
     /// 停止被控端服务：取消会话并结束信令任务。

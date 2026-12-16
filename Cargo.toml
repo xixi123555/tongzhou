@@ -20,6 +20,7 @@ directories = "6"
 base64 = "0.22"
 ring = "0.17"
 hex = "0.4"
+regex = "1"
 prost = "0.14"
 prost-types = "0.14"
 serde = { version = "1", features = ["derive"] }

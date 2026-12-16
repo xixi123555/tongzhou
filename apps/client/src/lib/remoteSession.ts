@@ -100,6 +100,7 @@ function mapSignalErrorCode(code: number): string {
 
 function mapSessionEndReason(reason: string): string {
   if (reason === 'busy') return 'busy';
+  if (reason === 'emergency_stop' || reason === 'stopped') return 'disabled';
   if (reason === 'host_disconnected' || reason === 'host_timeout' || reason === 'controller_disconnected') {
     return 'network';
   }
