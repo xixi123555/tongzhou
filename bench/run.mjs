@@ -81,6 +81,11 @@ const suites = [
     args: [path.join(root, 'bench', 'family', 'run.mjs')],
   },
   {
+    name: 'Playbook 生成',
+    command: process.execPath,
+    args: [path.join(root, 'bench', 'generation', 'run.mjs')],
+  },
+  {
     name: 'TZ-Bench 校验',
     command: process.execPath,
     args: [path.join(root, 'bench', 'tz-bench', 'run.mjs'), '--validate-only'],

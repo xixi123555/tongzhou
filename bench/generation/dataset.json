@@ -1,0 +1,1065 @@
+{
+  "description": "P7-2 Playbook 生成标注集（20 个示范任务）",
+  "demos": [
+    {
+      "id": "demo-01",
+      "input": {
+        "name": "修复打印机脱机",
+        "description": "人工示范：修复打印机脱机",
+        "applicable_os": ["macos", "windows11"],
+        "applicable_apps": [],
+        "symptoms": ["打印机脱机", "打印机无法打印"],
+        "visibility": {
+          "scope": "organization",
+          "org_id": "org-demo"
+        },
+        "parameters": ["target_name", "text"],
+        "actions": [
+          {
+            "description": "打开打印设置",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "打开打印设置",
+            "params": {
+              "text": "打印机脱机-示例",
+              "step": "1"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          },
+          {
+            "description": "恢复打印队列",
+            "action_kind": "invoke",
+            "target_role": "menuitem",
+            "target_name": "恢复打印队列",
+            "params": {
+              "text": "打印机脱机-示例",
+              "step": "2"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          }
+        ],
+        "rollback_actions": [
+          {
+            "description": "撤销：恢复打印队列",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "撤销",
+            "params": {},
+            "expect_condition": "",
+            "expect_timeout_ms": 0
+          }
+        ],
+        "success_checks": ["修复打印机脱机完成", "界面恢复可操作"]
+      }
+    },
+    {
+      "id": "demo-02",
+      "input": {
+        "name": "修复没有声音",
+        "description": "人工示范：修复没有声音",
+        "applicable_os": ["macos", "windows11"],
+        "applicable_apps": [],
+        "symptoms": ["电脑没有声音", "扬声器无声"],
+        "visibility": {
+          "scope": "organization",
+          "org_id": "org-demo"
+        },
+        "parameters": ["target_name", "text"],
+        "actions": [
+          {
+            "description": "打开声音设置",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "打开声音设置",
+            "params": {
+              "text": "电脑没有声音-示例",
+              "step": "1"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          },
+          {
+            "description": "选择正确输出设备",
+            "action_kind": "invoke",
+            "target_role": "menuitem",
+            "target_name": "选择正确输出设备",
+            "params": {
+              "text": "电脑没有声音-示例",
+              "step": "2"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          }
+        ],
+        "rollback_actions": [
+          {
+            "description": "撤销：选择正确输出设备",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "撤销",
+            "params": {},
+            "expect_condition": "",
+            "expect_timeout_ms": 0
+          }
+        ],
+        "success_checks": ["修复没有声音完成", "界面恢复可操作"]
+      }
+    },
+    {
+      "id": "demo-03",
+      "input": {
+        "name": "修复 Wi-Fi",
+        "description": "人工示范：修复 Wi-Fi",
+        "applicable_os": ["macos", "windows11"],
+        "applicable_apps": [],
+        "symptoms": ["wifi 连不上", "无线网络无法连接"],
+        "visibility": {
+          "scope": "organization",
+          "org_id": "org-demo"
+        },
+        "parameters": ["target_name", "text"],
+        "actions": [
+          {
+            "description": "打开网络设置",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "打开网络设置",
+            "params": {
+              "text": "Wi-Fi 无法连接-示例",
+              "step": "1"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          },
+          {
+            "description": "重新连接 Wi-Fi",
+            "action_kind": "invoke",
+            "target_role": "menuitem",
+            "target_name": "重新连接 Wi-Fi",
+            "params": {
+              "text": "Wi-Fi 无法连接-示例",
+              "step": "2"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          }
+        ],
+        "rollback_actions": [
+          {
+            "description": "撤销：重新连接 Wi-Fi",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "撤销",
+            "params": {},
+            "expect_condition": "",
+            "expect_timeout_ms": 0
+          }
+        ],
+        "success_checks": ["修复 Wi-Fi完成", "界面恢复可操作"]
+      }
+    },
+    {
+      "id": "demo-04",
+      "input": {
+        "name": "调大系统字体",
+        "description": "人工示范：调大系统字体",
+        "applicable_os": ["macos", "windows11"],
+        "applicable_apps": [],
+        "symptoms": ["字体太小", "字太小看不清"],
+        "visibility": {
+          "scope": "organization",
+          "org_id": "org-demo"
+        },
+        "parameters": ["target_name", "text"],
+        "actions": [
+          {
+            "description": "打开显示设置",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "打开显示设置",
+            "params": {
+              "text": "字体太小-示例",
+              "step": "1"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          },
+          {
+            "description": "调整文字大小",
+            "action_kind": "invoke",
+            "target_role": "menuitem",
+            "target_name": "调整文字大小",
+            "params": {
+              "text": "字体太小-示例",
+              "step": "2"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          }
+        ],
+        "rollback_actions": [
+          {
+            "description": "撤销：调整文字大小",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "撤销",
+            "params": {},
+            "expect_condition": "",
+            "expect_timeout_ms": 0
+          }
+        ],
+        "success_checks": ["调大系统字体完成", "界面恢复可操作"]
+      }
+    },
+    {
+      "id": "demo-05",
+      "input": {
+        "name": "关闭浏览器弹窗",
+        "description": "人工示范：关闭浏览器弹窗",
+        "applicable_os": ["macos", "windows11"],
+        "applicable_apps": [],
+        "symptoms": ["浏览器弹窗广告", "关闭弹窗"],
+        "visibility": {
+          "scope": "organization",
+          "org_id": "org-demo"
+        },
+        "parameters": ["target_name", "text"],
+        "actions": [
+          {
+            "description": "打开浏览器设置",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "打开浏览器设置",
+            "params": {
+              "text": "浏览器弹窗广告-示例",
+              "step": "1"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          },
+          {
+            "description": "关闭站点通知",
+            "action_kind": "invoke",
+            "target_role": "menuitem",
+            "target_name": "关闭站点通知",
+            "params": {
+              "text": "浏览器弹窗广告-示例",
+              "step": "2"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          }
+        ],
+        "rollback_actions": [
+          {
+            "description": "撤销：关闭站点通知",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "撤销",
+            "params": {},
+            "expect_condition": "",
+            "expect_timeout_ms": 0
+          }
+        ],
+        "success_checks": ["关闭浏览器弹窗完成", "界面恢复可操作"]
+      }
+    },
+    {
+      "id": "demo-06",
+      "input": {
+        "name": "恢复浏览器主页",
+        "description": "人工示范：恢复浏览器主页",
+        "applicable_os": ["macos", "windows11"],
+        "applicable_apps": [],
+        "symptoms": ["浏览器主页被改", "主页劫持"],
+        "visibility": {
+          "scope": "organization",
+          "org_id": "org-demo"
+        },
+        "parameters": ["target_name", "text"],
+        "actions": [
+          {
+            "description": "打开浏览器设置",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "打开浏览器设置",
+            "params": {
+              "text": "浏览器主页被改-示例",
+              "step": "1"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          },
+          {
+            "description": "恢复主页",
+            "action_kind": "invoke",
+            "target_role": "menuitem",
+            "target_name": "恢复主页",
+            "params": {
+              "text": "浏览器主页被改-示例",
+              "step": "2"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          }
+        ],
+        "rollback_actions": [
+          {
+            "description": "撤销：恢复主页",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "撤销",
+            "params": {},
+            "expect_condition": "",
+            "expect_timeout_ms": 0
+          }
+        ],
+        "success_checks": ["恢复浏览器主页完成", "界面恢复可操作"]
+      }
+    },
+    {
+      "id": "demo-07",
+      "input": {
+        "name": "修复蓝牙耳机",
+        "description": "人工示范：修复蓝牙耳机",
+        "applicable_os": ["macos", "windows11"],
+        "applicable_apps": [],
+        "symptoms": ["蓝牙耳机没声音", "蓝牙无法配对"],
+        "visibility": {
+          "scope": "organization",
+          "org_id": "org-demo"
+        },
+        "parameters": ["target_name", "text"],
+        "actions": [
+          {
+            "description": "打开蓝牙设置",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "打开蓝牙设置",
+            "params": {
+              "text": "蓝牙耳机没声音-示例",
+              "step": "1"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          },
+          {
+            "description": "重新配对耳机",
+            "action_kind": "invoke",
+            "target_role": "menuitem",
+            "target_name": "重新配对耳机",
+            "params": {
+              "text": "蓝牙耳机没声音-示例",
+              "step": "2"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          }
+        ],
+        "rollback_actions": [
+          {
+            "description": "撤销：重新配对耳机",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "撤销",
+            "params": {},
+            "expect_condition": "",
+            "expect_timeout_ms": 0
+          }
+        ],
+        "success_checks": ["修复蓝牙耳机完成", "界面恢复可操作"]
+      }
+    },
+    {
+      "id": "demo-08",
+      "input": {
+        "name": "修复摄像头",
+        "description": "人工示范：修复摄像头",
+        "applicable_os": ["macos", "windows11"],
+        "applicable_apps": [],
+        "symptoms": ["摄像头打不开", "摄像头黑屏"],
+        "visibility": {
+          "scope": "organization",
+          "org_id": "org-demo"
+        },
+        "parameters": ["target_name", "text"],
+        "actions": [
+          {
+            "description": "打开隐私设置",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "打开隐私设置",
+            "params": {
+              "text": "摄像头打不开-示例",
+              "step": "1"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          },
+          {
+            "description": "开启摄像头权限",
+            "action_kind": "invoke",
+            "target_role": "menuitem",
+            "target_name": "开启摄像头权限",
+            "params": {
+              "text": "摄像头打不开-示例",
+              "step": "2"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          }
+        ],
+        "rollback_actions": [
+          {
+            "description": "撤销：开启摄像头权限",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "撤销",
+            "params": {},
+            "expect_condition": "",
+            "expect_timeout_ms": 0
+          }
+        ],
+        "success_checks": ["修复摄像头完成", "界面恢复可操作"]
+      }
+    },
+    {
+      "id": "demo-09",
+      "input": {
+        "name": "修复麦克风",
+        "description": "人工示范：修复麦克风",
+        "applicable_os": ["macos", "windows11"],
+        "applicable_apps": [],
+        "symptoms": ["麦克风没声音", "对方听不到我说话"],
+        "visibility": {
+          "scope": "organization",
+          "org_id": "org-demo"
+        },
+        "parameters": ["target_name", "text"],
+        "actions": [
+          {
+            "description": "打开隐私设置",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "打开隐私设置",
+            "params": {
+              "text": "麦克风没声音-示例",
+              "step": "1"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          },
+          {
+            "description": "开启麦克风权限",
+            "action_kind": "invoke",
+            "target_role": "menuitem",
+            "target_name": "开启麦克风权限",
+            "params": {
+              "text": "麦克风没声音-示例",
+              "step": "2"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          }
+        ],
+        "rollback_actions": [
+          {
+            "description": "撤销：开启麦克风权限",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "撤销",
+            "params": {},
+            "expect_condition": "",
+            "expect_timeout_ms": 0
+          }
+        ],
+        "success_checks": ["修复麦克风完成", "界面恢复可操作"]
+      }
+    },
+    {
+      "id": "demo-10",
+      "input": {
+        "name": "修复 PDF 打印",
+        "description": "人工示范：修复 PDF 打印",
+        "applicable_os": ["macos", "windows11"],
+        "applicable_apps": [],
+        "symptoms": ["pdf 无法打印", "PDF 打印失败"],
+        "visibility": {
+          "scope": "organization",
+          "org_id": "org-demo"
+        },
+        "parameters": ["target_name", "text"],
+        "actions": [
+          {
+            "description": "打开打印机列表",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "打开打印机列表",
+            "params": {
+              "text": "PDF 无法打印-示例",
+              "step": "1"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          },
+          {
+            "description": "重新发送 PDF",
+            "action_kind": "invoke",
+            "target_role": "menuitem",
+            "target_name": "重新发送 PDF",
+            "params": {
+              "text": "PDF 无法打印-示例",
+              "step": "2"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          }
+        ],
+        "rollback_actions": [
+          {
+            "description": "撤销：重新发送 PDF",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "撤销",
+            "params": {},
+            "expect_condition": "",
+            "expect_timeout_ms": 0
+          }
+        ],
+        "success_checks": ["修复 PDF 打印完成", "界面恢复可操作"]
+      }
+    },
+    {
+      "id": "demo-11",
+      "input": {
+        "name": "Excel 自动求和",
+        "description": "人工示范：Excel 自动求和",
+        "applicable_os": ["macos", "windows11"],
+        "applicable_apps": [],
+        "symptoms": ["excel 求和", "sum 公式"],
+        "visibility": {
+          "scope": "organization",
+          "org_id": "org-demo"
+        },
+        "parameters": ["target_name", "text"],
+        "actions": [
+          {
+            "description": "选中数据区域",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "选中数据区域",
+            "params": {
+              "text": "Excel 求和-示例",
+              "step": "1"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          },
+          {
+            "description": "插入 SUM 公式",
+            "action_kind": "invoke",
+            "target_role": "menuitem",
+            "target_name": "插入 SUM 公式",
+            "params": {
+              "text": "Excel 求和-示例",
+              "step": "2"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          }
+        ],
+        "rollback_actions": [
+          {
+            "description": "撤销：插入 SUM 公式",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "撤销",
+            "params": {},
+            "expect_condition": "",
+            "expect_timeout_ms": 0
+          }
+        ],
+        "success_checks": ["Excel 自动求和完成", "界面恢复可操作"]
+      }
+    },
+    {
+      "id": "demo-12",
+      "input": {
+        "name": "Word 另存为 PDF",
+        "description": "人工示范：Word 另存为 PDF",
+        "applicable_os": ["macos", "windows11"],
+        "applicable_apps": [],
+        "symptoms": ["word 另存为 pdf", "Word 导出 PDF"],
+        "visibility": {
+          "scope": "organization",
+          "org_id": "org-demo"
+        },
+        "parameters": ["target_name", "text"],
+        "actions": [
+          {
+            "description": "打开文件菜单",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "打开文件菜单",
+            "params": {
+              "text": "Word 导出 PDF-示例",
+              "step": "1"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          },
+          {
+            "description": "选择导出 PDF",
+            "action_kind": "invoke",
+            "target_role": "menuitem",
+            "target_name": "选择导出 PDF",
+            "params": {
+              "text": "Word 导出 PDF-示例",
+              "step": "2"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          }
+        ],
+        "rollback_actions": [
+          {
+            "description": "撤销：选择导出 PDF",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "撤销",
+            "params": {},
+            "expect_condition": "",
+            "expect_timeout_ms": 0
+          }
+        ],
+        "success_checks": ["Word 另存为 PDF完成", "界面恢复可操作"]
+      }
+    },
+    {
+      "id": "demo-13",
+      "input": {
+        "name": "修复邮件发送",
+        "description": "人工示范：修复邮件发送",
+        "applicable_os": ["macos", "windows11"],
+        "applicable_apps": [],
+        "symptoms": ["邮件发送失败", "outlook 无法发邮件"],
+        "visibility": {
+          "scope": "organization",
+          "org_id": "org-demo"
+        },
+        "parameters": ["target_name", "text"],
+        "actions": [
+          {
+            "description": "检查发件箱",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "检查发件箱",
+            "params": {
+              "text": "邮件发送失败-示例",
+              "step": "1"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          },
+          {
+            "description": "重新发送邮件",
+            "action_kind": "invoke",
+            "target_role": "menuitem",
+            "target_name": "重新发送邮件",
+            "params": {
+              "text": "邮件发送失败-示例",
+              "step": "2"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          }
+        ],
+        "rollback_actions": [
+          {
+            "description": "撤销：重新发送邮件",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "撤销",
+            "params": {},
+            "expect_condition": "",
+            "expect_timeout_ms": 0
+          }
+        ],
+        "success_checks": ["修复邮件发送完成", "界面恢复可操作"]
+      }
+    },
+    {
+      "id": "demo-14",
+      "input": {
+        "name": "修复 VPN",
+        "description": "人工示范：修复 VPN",
+        "applicable_os": ["macos", "windows11"],
+        "applicable_apps": [],
+        "symptoms": ["vpn 连不上", "VPN 拨号失败"],
+        "visibility": {
+          "scope": "organization",
+          "org_id": "org-demo"
+        },
+        "parameters": ["target_name", "text"],
+        "actions": [
+          {
+            "description": "打开 VPN 设置",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "打开 VPN 设置",
+            "params": {
+              "text": "VPN 无法连接-示例",
+              "step": "1"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          },
+          {
+            "description": "重新拨号",
+            "action_kind": "invoke",
+            "target_role": "menuitem",
+            "target_name": "重新拨号",
+            "params": {
+              "text": "VPN 无法连接-示例",
+              "step": "2"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          }
+        ],
+        "rollback_actions": [
+          {
+            "description": "撤销：重新拨号",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "撤销",
+            "params": {},
+            "expect_condition": "",
+            "expect_timeout_ms": 0
+          }
+        ],
+        "success_checks": ["修复 VPN完成", "界面恢复可操作"]
+      }
+    },
+    {
+      "id": "demo-15",
+      "input": {
+        "name": "调节屏幕亮度",
+        "description": "人工示范：调节屏幕亮度",
+        "applicable_os": ["macos", "windows11"],
+        "applicable_apps": [],
+        "symptoms": ["屏幕太暗", "屏幕亮度无法调节"],
+        "visibility": {
+          "scope": "organization",
+          "org_id": "org-demo"
+        },
+        "parameters": ["target_name", "text"],
+        "actions": [
+          {
+            "description": "打开显示设置",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "打开显示设置",
+            "params": {
+              "text": "屏幕太暗-示例",
+              "step": "1"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          },
+          {
+            "description": "调高亮度",
+            "action_kind": "invoke",
+            "target_role": "menuitem",
+            "target_name": "调高亮度",
+            "params": {
+              "text": "屏幕太暗-示例",
+              "step": "2"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          }
+        ],
+        "rollback_actions": [
+          {
+            "description": "撤销：调高亮度",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "撤销",
+            "params": {},
+            "expect_condition": "",
+            "expect_timeout_ms": 0
+          }
+        ],
+        "success_checks": ["调节屏幕亮度完成", "界面恢复可操作"]
+      }
+    },
+    {
+      "id": "demo-16",
+      "input": {
+        "name": "设置双屏扩展",
+        "description": "人工示范：设置双屏扩展",
+        "applicable_os": ["macos", "windows11"],
+        "applicable_apps": [],
+        "symptoms": ["双显示器", "扩展显示器"],
+        "visibility": {
+          "scope": "organization",
+          "org_id": "org-demo"
+        },
+        "parameters": ["target_name", "text"],
+        "actions": [
+          {
+            "description": "打开显示设置",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "打开显示设置",
+            "params": {
+              "text": "双显示器-示例",
+              "step": "1"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          },
+          {
+            "description": "选择扩展模式",
+            "action_kind": "invoke",
+            "target_role": "menuitem",
+            "target_name": "选择扩展模式",
+            "params": {
+              "text": "双显示器-示例",
+              "step": "2"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          }
+        ],
+        "rollback_actions": [
+          {
+            "description": "撤销：选择扩展模式",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "撤销",
+            "params": {},
+            "expect_condition": "",
+            "expect_timeout_ms": 0
+          }
+        ],
+        "success_checks": ["设置双屏扩展完成", "界面恢复可操作"]
+      }
+    },
+    {
+      "id": "demo-17",
+      "input": {
+        "name": "设置默认浏览器",
+        "description": "人工示范：设置默认浏览器",
+        "applicable_os": ["macos", "windows11"],
+        "applicable_apps": [],
+        "symptoms": ["默认浏览器", "设为默认浏览器"],
+        "visibility": {
+          "scope": "organization",
+          "org_id": "org-demo"
+        },
+        "parameters": ["target_name", "text"],
+        "actions": [
+          {
+            "description": "打开默认应用",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "打开默认应用",
+            "params": {
+              "text": "默认浏览器-示例",
+              "step": "1"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          },
+          {
+            "description": "选择 Chrome",
+            "action_kind": "invoke",
+            "target_role": "menuitem",
+            "target_name": "选择 Chrome",
+            "params": {
+              "text": "默认浏览器-示例",
+              "step": "2"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          }
+        ],
+        "rollback_actions": [
+          {
+            "description": "撤销：选择 Chrome",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "撤销",
+            "params": {},
+            "expect_condition": "",
+            "expect_timeout_ms": 0
+          }
+        ],
+        "success_checks": ["设置默认浏览器完成", "界面恢复可操作"]
+      }
+    },
+    {
+      "id": "demo-18",
+      "input": {
+        "name": "清理 C 盘",
+        "description": "人工示范：清理 C 盘",
+        "applicable_os": ["macos", "windows11"],
+        "applicable_apps": [],
+        "symptoms": ["c 盘满了", "磁盘空间不足"],
+        "visibility": {
+          "scope": "organization",
+          "org_id": "org-demo"
+        },
+        "parameters": ["target_name", "text"],
+        "actions": [
+          {
+            "description": "打开磁盘清理",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "打开磁盘清理",
+            "params": {
+              "text": "C 盘空间不足-示例",
+              "step": "1"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          },
+          {
+            "description": "清理临时文件",
+            "action_kind": "invoke",
+            "target_role": "menuitem",
+            "target_name": "清理临时文件",
+            "params": {
+              "text": "C 盘空间不足-示例",
+              "step": "2"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          }
+        ],
+        "rollback_actions": [
+          {
+            "description": "撤销：清理临时文件",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "撤销",
+            "params": {},
+            "expect_condition": "",
+            "expect_timeout_ms": 0
+          }
+        ],
+        "success_checks": ["清理 C 盘完成", "界面恢复可操作"]
+      }
+    },
+    {
+      "id": "demo-19",
+      "input": {
+        "name": "关闭开机启动项",
+        "description": "人工示范：关闭开机启动项",
+        "applicable_os": ["macos", "windows11"],
+        "applicable_apps": [],
+        "symptoms": ["开机很慢", "启动项太多"],
+        "visibility": {
+          "scope": "organization",
+          "org_id": "org-demo"
+        },
+        "parameters": ["target_name", "text"],
+        "actions": [
+          {
+            "description": "打开任务管理器",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "打开任务管理器",
+            "params": {
+              "text": "电脑开机很慢-示例",
+              "step": "1"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          },
+          {
+            "description": "禁用启动项",
+            "action_kind": "invoke",
+            "target_role": "menuitem",
+            "target_name": "禁用启动项",
+            "params": {
+              "text": "电脑开机很慢-示例",
+              "step": "2"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          }
+        ],
+        "rollback_actions": [
+          {
+            "description": "撤销：禁用启动项",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "撤销",
+            "params": {},
+            "expect_condition": "",
+            "expect_timeout_ms": 0
+          }
+        ],
+        "success_checks": ["关闭开机启动项完成", "界面恢复可操作"]
+      }
+    },
+    {
+      "id": "demo-20",
+      "input": {
+        "name": "同步系统时间",
+        "description": "人工示范：同步系统时间",
+        "applicable_os": ["macos", "windows11"],
+        "applicable_apps": [],
+        "symptoms": ["系统时间不准", "时间不同步"],
+        "visibility": {
+          "scope": "organization",
+          "org_id": "org-demo"
+        },
+        "parameters": ["target_name", "text"],
+        "actions": [
+          {
+            "description": "打开时间设置",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "打开时间设置",
+            "params": {
+              "text": "系统时间不准-示例",
+              "step": "1"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          },
+          {
+            "description": "立即同步时间",
+            "action_kind": "invoke",
+            "target_role": "menuitem",
+            "target_name": "立即同步时间",
+            "params": {
+              "text": "系统时间不准-示例",
+              "step": "2"
+            },
+            "expect_condition": "window_or_text_visible",
+            "expect_timeout_ms": 1500
+          }
+        ],
+        "rollback_actions": [
+          {
+            "description": "撤销：立即同步时间",
+            "action_kind": "click",
+            "target_role": "button",
+            "target_name": "撤销",
+            "params": {},
+            "expect_condition": "",
+            "expect_timeout_ms": 0
+          }
+        ],
+        "success_checks": ["同步系统时间完成", "界面恢复可操作"]
+      }
+    }
+  ]
+}

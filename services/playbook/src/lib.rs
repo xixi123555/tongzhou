@@ -415,10 +415,14 @@ impl PlaybookStore {
 }
 
 mod diagnosis;
+mod generate;
 mod repair;
 pub use diagnosis::{
     diagnose_family_problem, playbook_available, summary_is_complete, DiagnosisSummary,
     FamilyDiagnosisResult, RepairStatusMarker,
+};
+pub use generate::{
+    draft_contains_concrete_refs, generate_playbook_draft, DemoPlaybookInput, RecordedAction,
 };
 pub use repair::{RepairOutcome, RepairStatus, StepExecutor};
 
