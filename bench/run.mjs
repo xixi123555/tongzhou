@@ -106,6 +106,11 @@ const suites = [
     args: [path.join(root, 'bench', 'orchestrator', 'run.mjs')],
   },
   {
+    name: '重试幂等',
+    command: process.execPath,
+    args: [path.join(root, 'bench', 'idempotency', 'run.mjs')],
+  },
+  {
     name: 'TZ-Bench 校验',
     command: process.execPath,
     args: [path.join(root, 'bench', 'tz-bench', 'run.mjs'), '--validate-only'],
