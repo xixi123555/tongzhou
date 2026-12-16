@@ -130,3 +130,8 @@ P1 阶段使用进程内存储（见 `docs/adr/0003-identity-in-memory-store.md`
 - 应用图标源文件：`remote-desktop-icon-v2.jpg`（原始 4096×4096），品牌资产输出在 `assets/brand/`。
 
 决策背景见 [docs/adr/0001-naming-and-monorepo.md](docs/adr/0001-naming-and-monorepo.md)。
+
+## 文档补充
+
+- Agent 接入快速开始：`docs/agent-quickstart.md`
+- 客观阻塞与替代建议：`docs/blockers.md`
