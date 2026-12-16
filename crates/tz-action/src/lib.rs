@@ -304,6 +304,13 @@ impl ActionEngine {
         &self.snapshots
     }
 
+    /// 获取一次观测并写入快照存储（供 REST/网关/本地动作服务直接提供 observe）。
+    pub fn observe(&mut self) -> anyhow::Result<Observation> {
+        let observation = self.provider.observe()?;
+        self.snapshots.store(observation.clone());
+        Ok(observation)
+    }
+
     /// 执行一个动作请求。
     pub fn act(&mut self, request: ActRequest) -> ActResult {
         let started = Instant::now();
@@ -651,28 +658,55 @@ impl ActionEngine {
         match locator {
             Locator::Point(point) => Ok(TargetResolution { element: None, point: Some((point.x, point.y)) }),
             Locator::ElementRef(element_ref) => {
-                if target.snapshot_id.is_empty() || target.snapshot_id != observation.snapshot_id {
-                    let suggestions = self
-                        .snapshots
-                        .suggest_ref(&target.snapshot_id, element_ref, observation)
-                        .into_iter()
-                        .collect();
+                if target.snapshot_id.is_empty() {
                     return Err(TargetFailure {
                         status: ActStatus::StaleRef,
-                        message: "元素引用已失效，请重新观测".into(),
-                        suggestions,
+                        message: "元素引用缺少 snapshot_id，请重新观测".into(),
+                        suggestions: vec![],
                     });
                 }
-                let element = observation
-                    .elements
-                    .iter()
-                    .find(|element| element.r#ref == *element_ref)
-                    .cloned()
-                    .ok_or_else(|| TargetFailure {
-                        status: ActStatus::NotFound,
-                        message: "当前快照中找不到该元素".into(),
-                        suggestions: vec![],
-                    })?;
+                // 快照引用允许跨越多次 observe：只要 UI 内容与所引用快照一致就继续有效；
+                // 内容变化或旧快照已被淘汰时返回 STALE_REF，并给出最可能的新 ref。
+                let element = if target.snapshot_id == observation.snapshot_id {
+                    observation.elements.iter().find(|element| element.r#ref == *element_ref).cloned()
+                } else {
+                    match self.snapshots.get(&target.snapshot_id) {
+                        Some(referenced) => {
+                            if referenced.compact_text != observation.compact_text
+                                || referenced.windows != observation.windows
+                            {
+                                let suggestions = self
+                                    .snapshots
+                                    .suggest_ref(&target.snapshot_id, element_ref, observation)
+                                    .into_iter()
+                                    .collect();
+                                return Err(TargetFailure {
+                                    status: ActStatus::StaleRef,
+                                    message: "界面已变化，元素引用失效，请重新观测".into(),
+                                    suggestions,
+                                });
+                            }
+                            referenced.elements.iter().find(|element| element.r#ref == *element_ref).cloned()
+                        }
+                        None => {
+                            let suggestions = self
+                                .snapshots
+                                .suggest_ref(&target.snapshot_id, element_ref, observation)
+                                .into_iter()
+                                .collect();
+                            return Err(TargetFailure {
+                                status: ActStatus::StaleRef,
+                                message: "引用的快照已过期或被淘汰，请重新观测".into(),
+                                suggestions,
+                            });
+                        }
+                    }
+                };
+                let element = element.ok_or_else(|| TargetFailure {
+                    status: ActStatus::NotFound,
+                    message: "当前快照中找不到该元素".into(),
+                    suggestions: vec![],
+                })?;
                 let point = element_point(&element).ok_or_else(|| TargetFailure {
                     status: ActStatus::NotFound,
                     message: "元素缺少边界".into(),
@@ -1708,6 +1742,32 @@ mod tests {
         retry_request.idempotency_key = "retry-key".into();
         let executed = engine.act(retry_request);
         assert_eq!(executed.status, ActStatus::Ok as i32, "失效引用结果不应占用幂等键");
+        assert!(!log.snapshot().is_empty());
+    }
+    #[test]
+    fn same_ui_content_across_snapshots_keeps_ref_valid() {
+        let first = observation("确定", None);
+        let second = observation("确定", None);
+        assert_ne!(first.snapshot_id, second.snapshot_id);
+        assert_eq!(first.compact_text, second.compact_text);
+        let log = EventLog::new();
+        let calls = Arc::new(Mutex::new(Vec::new()));
+        // 第一次 observe 存下 first；act 时 provider 返回内容相同但 snapshot_id 不同的 second。
+        let mut engine = ActionEngine::new(
+            Box::new(ScriptedProvider::new(vec![first.clone(), second.clone()])),
+            Box::new(NullInjector::with_log(log.clone())),
+            Box::new(FakePlatform { clipboard: String::new(), calls }),
+            Box::new(AllowGuard),
+        );
+        let observed = engine.observe().expect("observe 失败");
+        assert_eq!(observed.snapshot_id, first.snapshot_id);
+        let result = engine.act(click_ref(&first.snapshot_id, "e1"));
+        assert_eq!(
+            result.status,
+            ActStatus::Ok as i32,
+            "内容未变化时旧快照引用应继续有效：{}",
+            result.message
+        );
         assert!(!log.snapshot().is_empty());
     }
 }

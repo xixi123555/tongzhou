@@ -15,6 +15,7 @@ path = "src/main.rs"
 [dependencies]
 anyhow.workspace = true
 async-trait.workspace = true
+axum.workspace = true
 bytes.workspace = true
 directories.workspace = true
 futures-util.workspace = true
@@ -24,11 +25,18 @@ rtc.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
+tonic.workspace = true
+tonic-prost.workspace = true
+tokio-stream.workspace = true
 tokio-tungstenite.workspace = true
 tracing.workspace = true
 tz-capture = { path = "../tz-capture" }
+tz-action = { path = "../tz-action" }
 tz-codec = { path = "../tz-codec" }
+tz-gateway = { path = "../../services/gateway" }
+tz-guard = { path = "../tz-guard" }
 tz-input = { path = "../tz-input" }
+tz-perception = { path = "../tz-perception" }
 tz-telemetry.workspace = true
 tz-transport = { path = "../tz-transport" }
 tz-types = { path = "../tz-types" }

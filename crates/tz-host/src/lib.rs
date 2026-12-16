@@ -11,3 +11,4 @@ pub use service::{HostEvent, HostOptions, HostService, HostSnapshot};
 
 /// 服务名，用于日志、指标与 trace 资源属性。
 pub const SERVICE_NAME: &str = "host";
+pub mod local_actions;

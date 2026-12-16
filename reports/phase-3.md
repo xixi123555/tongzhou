@@ -9,6 +9,7 @@
   - P3-6 部分：TS/Python `GatewayClient`（proto JSON、重试/Retry-After、SSE、自动幂等键、STALE_REF 自动重观测重试）与 20 个动作三语言二进制符合性测试全部通过；新增示例 examples/fix-printer.py、examples/fill-form.ts（未在 VM 验证）。
   - P3-7 部分：`tz-llm`（OpenAI 兼容/Ollama/Anthropic、工具调用、SSE 流式，4 个 mock 测试通过）、`tz-agent`（观测-动作-结束循环、最大步数、工具结果回传、MCP 工具箱，4 个测试通过）。
   - P3-8 部分：TZ-Bench 任务集 230 个、运行器（校验、并行执行协议、单轮时限、9.6 指标）、测试站与 Windows 初始夹具/服务脚本；无 VM 池时执行指标 skipped。
+  - 本机动作服务：`tz-host-actions` 把 macOS AX 动作引擎接入 gateway REST/gRPC；SDK→HTTP→ActionEngine 的真实 `observe` + `dry_run` 点击冒烟通过（未注入真实输入）；`act` 快照引用语义修复（内容未变化可跨 snapshot 复用，变化才 STALE_REF）。
 - 未完成：
   - P3-2 视觉兜底（本地 OCR/控件检测/编号标注）未实现；P3-1 的 Windows UI Automation / Linux AT-SPI2 适配与 20 界面 B2.1 基准未完成；
   - P3-4 网关闭环：当前网关入口是占位后端，云端→被控端的真实 Act 路由与被控端动作桥接未实现；

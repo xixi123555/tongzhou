@@ -94,7 +94,16 @@ cargo run --release -p tz-guard --example redaction_benchmark
 node bench/tz-bench/run.mjs --validate-only
 ```
 
-说明：网关当前为开发占位后端，真实 AI 操作电脑的端到端链路需等待被控端动作桥接；详细接口见 [docs/api/gateway.md](docs/api/gateway.md) 与 [docs/api/gateway.openapi.yaml](docs/api/gateway.openapi.yaml)。
+本机动作服务（单机联调，默认只允许看屏幕）：
+
+```bash
+# 观察当前前台应用；显式放开动作范围才会注入真实输入（HIGH/CRITICAL 仍需审批）
+TZ_HOST_ACTIONS_GRANT=full-control cargo run -p tz-host --bin tz-host-actions
+# 默认 REST 127.0.0.1:7005、gRPC 127.0.0.1:7006、令牌 tz-local-token；SDK 指过去即可
+# packages/sdk-py 与 packages/sdk-ts 的 GatewayClient 可直接连接
+```
+
+`tz-gateway` 进程入口仍为开发占位后端；`tz-host-actions` 是当前可用的本机真实动作后端（macOS 无障碍树 + 真实输入注入器 + Local Guard），云端多设备 host↔gateway 通道待实现。说明见 [docs/api/gateway.md](docs/api/gateway.md) 与 [docs/api/gateway.openapi.yaml](docs/api/gateway.openapi.yaml)。
 
 ## 账号与设备服务（P1-6）
 
