@@ -4,11 +4,23 @@
 # This file has been @generated
 
 from dataclasses import dataclass
-from typing import List
+from typing import (
+    TYPE_CHECKING,
+    Dict,
+    List,
+    Optional,
+)
 
 import betterproto
+import grpclib
+from betterproto.grpc.grpclib_server import ServiceBase
 
 from ...session import v1 as __session_v1__
+
+if TYPE_CHECKING:
+    import grpclib.server
+    from betterproto.grpc.grpclib_client import MetadataLike
+    from grpclib.metadata import Deadline
 
 
 @dataclass(eq=False, repr=False)
@@ -43,3 +55,158 @@ class AuditVerifyResult(betterproto.Message):
     valid: bool = betterproto.bool_field(1)
     record_count: int = betterproto.uint64_field(2)
     errors: List[str] = betterproto.string_field(3)
+
+
+@dataclass(eq=False, repr=False)
+class AppendRequest(betterproto.Message):
+    """审计账本追加请求。"""
+
+    record: "AuditRecord" = betterproto.message_field(1)
+
+
+@dataclass(eq=False, repr=False)
+class AppendResponse(betterproto.Message):
+    """审计账本追加回执：账本序号、头部哈希与账本时间戳签名。"""
+
+    record: "AuditRecord" = betterproto.message_field(1)
+    ledger_record_count: int = betterproto.uint64_field(2)
+    ledger_head_hash: str = betterproto.string_field(3)
+    ledger_signature: bytes = betterproto.bytes_field(4)
+    anchored_ts_ms: int = betterproto.int64_field(5)
+
+
+@dataclass(eq=False, repr=False)
+class ListSessionRequest(betterproto.Message):
+    """查询某会话的全部审计记录（按账本追加顺序）。"""
+
+    session_id: str = betterproto.string_field(1)
+
+
+@dataclass(eq=False, repr=False)
+class ListSessionResponse(betterproto.Message):
+    records: List["AuditRecord"] = betterproto.message_field(1)
+
+
+@dataclass(eq=False, repr=False)
+class VerifySessionRequest(betterproto.Message):
+    session_id: str = betterproto.string_field(1)
+
+
+@dataclass(eq=False, repr=False)
+class VerifySessionResponse(betterproto.Message):
+    valid: bool = betterproto.bool_field(1)
+    record_count: int = betterproto.uint64_field(2)
+    errors: List[str] = betterproto.string_field(3)
+
+
+class AuditLedgerServiceStub(betterproto.ServiceStub):
+    async def append(
+        self,
+        append_request: "AppendRequest",
+        *,
+        timeout: Optional[float] = None,
+        deadline: Optional["Deadline"] = None,
+        metadata: Optional["MetadataLike"] = None
+    ) -> "AppendResponse":
+        return await self._unary_unary(
+            "/tz.audit.v1.AuditLedgerService/Append",
+            append_request,
+            AppendResponse,
+            timeout=timeout,
+            deadline=deadline,
+            metadata=metadata,
+        )
+
+    async def list_session(
+        self,
+        list_session_request: "ListSessionRequest",
+        *,
+        timeout: Optional[float] = None,
+        deadline: Optional["Deadline"] = None,
+        metadata: Optional["MetadataLike"] = None
+    ) -> "ListSessionResponse":
+        return await self._unary_unary(
+            "/tz.audit.v1.AuditLedgerService/ListSession",
+            list_session_request,
+            ListSessionResponse,
+            timeout=timeout,
+            deadline=deadline,
+            metadata=metadata,
+        )
+
+    async def verify_session(
+        self,
+        verify_session_request: "VerifySessionRequest",
+        *,
+        timeout: Optional[float] = None,
+        deadline: Optional["Deadline"] = None,
+        metadata: Optional["MetadataLike"] = None
+    ) -> "VerifySessionResponse":
+        return await self._unary_unary(
+            "/tz.audit.v1.AuditLedgerService/VerifySession",
+            verify_session_request,
+            VerifySessionResponse,
+            timeout=timeout,
+            deadline=deadline,
+            metadata=metadata,
+        )
+
+
+class AuditLedgerServiceBase(ServiceBase):
+
+    async def append(self, append_request: "AppendRequest") -> "AppendResponse":
+        raise grpclib.GRPCError(grpclib.const.Status.UNIMPLEMENTED)
+
+    async def list_session(
+        self, list_session_request: "ListSessionRequest"
+    ) -> "ListSessionResponse":
+        raise grpclib.GRPCError(grpclib.const.Status.UNIMPLEMENTED)
+
+    async def verify_session(
+        self, verify_session_request: "VerifySessionRequest"
+    ) -> "VerifySessionResponse":
+        raise grpclib.GRPCError(grpclib.const.Status.UNIMPLEMENTED)
+
+    async def __rpc_append(
+        self, stream: "grpclib.server.Stream[AppendRequest, AppendResponse]"
+    ) -> None:
+        request = await stream.recv_message()
+        response = await self.append(request)
+        await stream.send_message(response)
+
+    async def __rpc_list_session(
+        self, stream: "grpclib.server.Stream[ListSessionRequest, ListSessionResponse]"
+    ) -> None:
+        request = await stream.recv_message()
+        response = await self.list_session(request)
+        await stream.send_message(response)
+
+    async def __rpc_verify_session(
+        self,
+        stream: "grpclib.server.Stream[VerifySessionRequest, VerifySessionResponse]",
+    ) -> None:
+        request = await stream.recv_message()
+        response = await self.verify_session(request)
+        await stream.send_message(response)
+
+    def __mapping__(self) -> Dict[str, grpclib.const.Handler]:
+        return {
+            "/tz.audit.v1.AuditLedgerService/Append": grpclib.const.Handler(
+                self.__rpc_append,
+                grpclib.const.Cardinality.UNARY_UNARY,
+                AppendRequest,
+                AppendResponse,
+            ),
+            "/tz.audit.v1.AuditLedgerService/ListSession": grpclib.const.Handler(
+                self.__rpc_list_session,
+                grpclib.const.Cardinality.UNARY_UNARY,
+                ListSessionRequest,
+                ListSessionResponse,
+            ),
+            "/tz.audit.v1.AuditLedgerService/VerifySession": grpclib.const.Handler(
+                self.__rpc_verify_session,
+                grpclib.const.Cardinality.UNARY_UNARY,
+                VerifySessionRequest,
+                VerifySessionResponse,
+            ),
+        }

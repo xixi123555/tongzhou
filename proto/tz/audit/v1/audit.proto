@@ -31,3 +31,43 @@ message AuditVerifyResult {
   uint64 record_count = 2;
   repeated string errors = 3;
 }
+
+// 审计账本追加请求。
+message AppendRequest {
+  tz.audit.v1.AuditRecord record = 1;
+}
+
+// 审计账本追加回执：账本序号、头部哈希与账本时间戳签名。
+message AppendResponse {
+  tz.audit.v1.AuditRecord record = 1;
+  uint64 ledger_record_count = 2;
+  string ledger_head_hash = 3;
+  bytes ledger_signature = 4;
+  int64 anchored_ts_ms = 5;
+}
+
+// 查询某会话的全部审计记录（按账本追加顺序）。
+message ListSessionRequest {
+  string session_id = 1;
+}
+
+message ListSessionResponse {
+  repeated tz.audit.v1.AuditRecord records = 1;
+}
+
+message VerifySessionRequest {
+  string session_id = 1;
+}
+
+message VerifySessionResponse {
+  bool valid = 1;
+  uint64 record_count = 2;
+  repeated string errors = 3;
+}
+
+// 云端审计账本：只追加存储（Postgres 表由触发器禁止 UPDATE/DELETE），并对记录二次签名。
+service AuditLedgerService {
+  rpc Append(AppendRequest) returns (AppendResponse);
+  rpc ListSession(ListSessionRequest) returns (ListSessionResponse);
+  rpc VerifySession(VerifySessionRequest) returns (VerifySessionResponse);
+}

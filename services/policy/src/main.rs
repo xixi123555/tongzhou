@@ -1,15 +1,11 @@
-//! tz-policy 可执行程序入口（P0 骨架：接入统一可观测性，业务逻辑按阶段实现）。
+//! tz-policy 服务入口占位（策略库与管理测试已在 lib 中完成，下发接口后续接入）。
 
 fn main() {
-    let service = tz_policy::SERVICE_NAME;
-    match tz_telemetry::init_telemetry(service) {
-        Ok(guard) => {
-            tracing::info!(service, "服务入口启动（P0 骨架）");
-            if let Err(error) = guard.shutdown() {
-                eprintln!("telemetry 关闭失败: {error}");
-            }
-        }
-        Err(error) => eprintln!("telemetry 初始化失败: {error}"),
-    }
-    println!("{service}: 尚未实现");
+    let store = tz_policy::PolicyStore::new();
+    println!(
+        "{}: 当前策略版本 {}（{} 条规则），下发接口待接入",
+        tz_policy::SERVICE_NAME,
+        store.current().version,
+        tz_guard::PolicyEngine::new().map(|engine| engine.policy_count()).unwrap_or(0)
+    );
 }

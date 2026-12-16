@@ -42,6 +42,39 @@ export interface AuditVerifyResult {
   errors: string[];
 }
 
+/** 审计账本追加请求。 */
+export interface AppendRequest {
+  record: AuditRecord | undefined;
+}
+
+/** 审计账本追加回执：账本序号、头部哈希与账本时间戳签名。 */
+export interface AppendResponse {
+  record: AuditRecord | undefined;
+  ledgerRecordCount: number;
+  ledgerHeadHash: string;
+  ledgerSignature: Uint8Array;
+  anchoredTsMs: number;
+}
+
+/** 查询某会话的全部审计记录（按账本追加顺序）。 */
+export interface ListSessionRequest {
+  sessionId: string;
+}
+
+export interface ListSessionResponse {
+  records: AuditRecord[];
+}
+
+export interface VerifySessionRequest {
+  sessionId: string;
+}
+
+export interface VerifySessionResponse {
+  valid: boolean;
+  recordCount: number;
+  errors: string[];
+}
+
 function createBaseAuditRecord(): AuditRecord {
   return {
     recordId: "",
@@ -508,6 +541,552 @@ export const AuditVerifyResult: MessageFns<AuditVerifyResult> = {
   },
   fromPartial(object: DeepPartial<AuditVerifyResult>): AuditVerifyResult {
     const message = createBaseAuditVerifyResult();
+    message.valid = object.valid ?? false;
+    message.recordCount = object.recordCount ?? 0;
+    message.errors = object.errors?.map((e) => e) || [];
+    return message;
+  },
+};
+
+function createBaseAppendRequest(): AppendRequest {
+  return { record: undefined };
+}
+
+export const AppendRequest: MessageFns<AppendRequest> = {
+  encode(message: AppendRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.record !== undefined) {
+      AuditRecord.encode(message.record, writer.uint32(10).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): AppendRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseAppendRequest();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.record = AuditRecord.decode(reader, reader.uint32());
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): AppendRequest {
+    return { record: isSet(object.record) ? AuditRecord.fromJSON(object.record) : undefined };
+  },
+
+  toJSON(message: AppendRequest): unknown {
+    const obj: any = {};
+    if (message.record !== undefined) {
+      obj.record = AuditRecord.toJSON(message.record);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<AppendRequest>): AppendRequest {
+    return AppendRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<AppendRequest>): AppendRequest {
+    const message = createBaseAppendRequest();
+    message.record = (object.record !== undefined && object.record !== null)
+      ? AuditRecord.fromPartial(object.record)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseAppendResponse(): AppendResponse {
+  return {
+    record: undefined,
+    ledgerRecordCount: 0,
+    ledgerHeadHash: "",
+    ledgerSignature: new Uint8Array(0),
+    anchoredTsMs: 0,
+  };
+}
+
+export const AppendResponse: MessageFns<AppendResponse> = {
+  encode(message: AppendResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.record !== undefined) {
+      AuditRecord.encode(message.record, writer.uint32(10).fork()).join();
+    }
+    if (message.ledgerRecordCount !== 0) {
+      writer.uint32(16).uint64(message.ledgerRecordCount);
+    }
+    if (message.ledgerHeadHash !== "") {
+      writer.uint32(26).string(message.ledgerHeadHash);
+    }
+    if (message.ledgerSignature.length !== 0) {
+      writer.uint32(34).bytes(message.ledgerSignature);
+    }
+    if (message.anchoredTsMs !== 0) {
+      writer.uint32(40).int64(message.anchoredTsMs);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): AppendResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseAppendResponse();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.record = AuditRecord.decode(reader, reader.uint32());
+            continue;
+          }
+          case 2: {
+            if (tag !== 16) {
+              break;
+            }
+
+            message.ledgerRecordCount = longToNumber(reader.uint64());
+            continue;
+          }
+          case 3: {
+            if (tag !== 26) {
+              break;
+            }
+
+            message.ledgerHeadHash = reader.string();
+            continue;
+          }
+          case 4: {
+            if (tag !== 34) {
+              break;
+            }
+
+            message.ledgerSignature = reader.bytes();
+            continue;
+          }
+          case 5: {
+            if (tag !== 40) {
+              break;
+            }
+
+            message.anchoredTsMs = longToNumber(reader.int64());
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): AppendResponse {
+    return {
+      record: isSet(object.record) ? AuditRecord.fromJSON(object.record) : undefined,
+      ledgerRecordCount: isSet(object.ledgerRecordCount)
+        ? globalThis.Number(object.ledgerRecordCount)
+        : isSet(object.ledger_record_count)
+        ? globalThis.Number(object.ledger_record_count)
+        : 0,
+      ledgerHeadHash: isSet(object.ledgerHeadHash)
+        ? globalThis.String(object.ledgerHeadHash)
+        : isSet(object.ledger_head_hash)
+        ? globalThis.String(object.ledger_head_hash)
+        : "",
+      ledgerSignature: isSet(object.ledgerSignature)
+        ? bytesFromBase64(object.ledgerSignature)
+        : isSet(object.ledger_signature)
+        ? bytesFromBase64(object.ledger_signature)
+        : new Uint8Array(0),
+      anchoredTsMs: isSet(object.anchoredTsMs)
+        ? globalThis.Number(object.anchoredTsMs)
+        : isSet(object.anchored_ts_ms)
+        ? globalThis.Number(object.anchored_ts_ms)
+        : 0,
+    };
+  },
+
+  toJSON(message: AppendResponse): unknown {
+    const obj: any = {};
+    if (message.record !== undefined) {
+      obj.record = AuditRecord.toJSON(message.record);
+    }
+    if (message.ledgerRecordCount !== 0) {
+      obj.ledgerRecordCount = Math.round(message.ledgerRecordCount);
+    }
+    if (message.ledgerHeadHash !== "") {
+      obj.ledgerHeadHash = message.ledgerHeadHash;
+    }
+    if (message.ledgerSignature.length !== 0) {
+      obj.ledgerSignature = base64FromBytes(message.ledgerSignature);
+    }
+    if (message.anchoredTsMs !== 0) {
+      obj.anchoredTsMs = Math.round(message.anchoredTsMs);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<AppendResponse>): AppendResponse {
+    return AppendResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<AppendResponse>): AppendResponse {
+    const message = createBaseAppendResponse();
+    message.record = (object.record !== undefined && object.record !== null)
+      ? AuditRecord.fromPartial(object.record)
+      : undefined;
+    message.ledgerRecordCount = object.ledgerRecordCount ?? 0;
+    message.ledgerHeadHash = object.ledgerHeadHash ?? "";
+    message.ledgerSignature = object.ledgerSignature ?? new Uint8Array(0);
+    message.anchoredTsMs = object.anchoredTsMs ?? 0;
+    return message;
+  },
+};
+
+function createBaseListSessionRequest(): ListSessionRequest {
+  return { sessionId: "" };
+}
+
+export const ListSessionRequest: MessageFns<ListSessionRequest> = {
+  encode(message: ListSessionRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.sessionId !== "") {
+      writer.uint32(10).string(message.sessionId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ListSessionRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseListSessionRequest();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.sessionId = reader.string();
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): ListSessionRequest {
+    return {
+      sessionId: isSet(object.sessionId)
+        ? globalThis.String(object.sessionId)
+        : isSet(object.session_id)
+        ? globalThis.String(object.session_id)
+        : "",
+    };
+  },
+
+  toJSON(message: ListSessionRequest): unknown {
+    const obj: any = {};
+    if (message.sessionId !== "") {
+      obj.sessionId = message.sessionId;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ListSessionRequest>): ListSessionRequest {
+    return ListSessionRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ListSessionRequest>): ListSessionRequest {
+    const message = createBaseListSessionRequest();
+    message.sessionId = object.sessionId ?? "";
+    return message;
+  },
+};
+
+function createBaseListSessionResponse(): ListSessionResponse {
+  return { records: [] };
+}
+
+export const ListSessionResponse: MessageFns<ListSessionResponse> = {
+  encode(message: ListSessionResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    for (const v of message.records) {
+      AuditRecord.encode(v!, writer.uint32(10).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ListSessionResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseListSessionResponse();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.records.push(AuditRecord.decode(reader, reader.uint32()));
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): ListSessionResponse {
+    return {
+      records: globalThis.Array.isArray(object?.records) ? object.records.map((e: any) => AuditRecord.fromJSON(e)) : [],
+    };
+  },
+
+  toJSON(message: ListSessionResponse): unknown {
+    const obj: any = {};
+    if (message.records?.length) {
+      obj.records = message.records.map((e) => AuditRecord.toJSON(e));
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ListSessionResponse>): ListSessionResponse {
+    return ListSessionResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ListSessionResponse>): ListSessionResponse {
+    const message = createBaseListSessionResponse();
+    message.records = object.records?.map((e) => AuditRecord.fromPartial(e)) || [];
+    return message;
+  },
+};
+
+function createBaseVerifySessionRequest(): VerifySessionRequest {
+  return { sessionId: "" };
+}
+
+export const VerifySessionRequest: MessageFns<VerifySessionRequest> = {
+  encode(message: VerifySessionRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.sessionId !== "") {
+      writer.uint32(10).string(message.sessionId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): VerifySessionRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseVerifySessionRequest();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.sessionId = reader.string();
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): VerifySessionRequest {
+    return {
+      sessionId: isSet(object.sessionId)
+        ? globalThis.String(object.sessionId)
+        : isSet(object.session_id)
+        ? globalThis.String(object.session_id)
+        : "",
+    };
+  },
+
+  toJSON(message: VerifySessionRequest): unknown {
+    const obj: any = {};
+    if (message.sessionId !== "") {
+      obj.sessionId = message.sessionId;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<VerifySessionRequest>): VerifySessionRequest {
+    return VerifySessionRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<VerifySessionRequest>): VerifySessionRequest {
+    const message = createBaseVerifySessionRequest();
+    message.sessionId = object.sessionId ?? "";
+    return message;
+  },
+};
+
+function createBaseVerifySessionResponse(): VerifySessionResponse {
+  return { valid: false, recordCount: 0, errors: [] };
+}
+
+export const VerifySessionResponse: MessageFns<VerifySessionResponse> = {
+  encode(message: VerifySessionResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.valid !== false) {
+      writer.uint32(8).bool(message.valid);
+    }
+    if (message.recordCount !== 0) {
+      writer.uint32(16).uint64(message.recordCount);
+    }
+    for (const v of message.errors) {
+      writer.uint32(26).string(v!);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): VerifySessionResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseVerifySessionResponse();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 8) {
+              break;
+            }
+
+            message.valid = reader.bool();
+            continue;
+          }
+          case 2: {
+            if (tag !== 16) {
+              break;
+            }
+
+            message.recordCount = longToNumber(reader.uint64());
+            continue;
+          }
+          case 3: {
+            if (tag !== 26) {
+              break;
+            }
+
+            message.errors.push(reader.string());
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): VerifySessionResponse {
+    return {
+      valid: isSet(object.valid) ? globalThis.Boolean(object.valid) : false,
+      recordCount: isSet(object.recordCount)
+        ? globalThis.Number(object.recordCount)
+        : isSet(object.record_count)
+        ? globalThis.Number(object.record_count)
+        : 0,
+      errors: globalThis.Array.isArray(object?.errors) ? object.errors.map((e: any) => globalThis.String(e)) : [],
+    };
+  },
+
+  toJSON(message: VerifySessionResponse): unknown {
+    const obj: any = {};
+    if (message.valid !== false) {
+      obj.valid = message.valid;
+    }
+    if (message.recordCount !== 0) {
+      obj.recordCount = Math.round(message.recordCount);
+    }
+    if (message.errors?.length) {
+      obj.errors = message.errors;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<VerifySessionResponse>): VerifySessionResponse {
+    return VerifySessionResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<VerifySessionResponse>): VerifySessionResponse {
+    const message = createBaseVerifySessionResponse();
     message.valid = object.valid ?? false;
     message.recordCount = object.recordCount ?? 0;
     message.errors = object.errors?.map((e) => e) || [];

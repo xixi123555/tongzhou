@@ -1,1 +1,15 @@
-//! 本地守卫：风险分级、策略终检、实时打码、反诈与急停
+//! 本地守卫：策略终检、风险分级、实时打码、反诈与急停。
+//!
+//! P2-2 已落地 Cedar 策略引擎（`policy`）与离线缓存（`offline`）；风险分级、打码、
+//! 反诈与急停按后续任务补充。
+
+pub mod offline;
+pub mod policy;
+pub mod risk;
+
+pub use offline::{offline_without_cache, PolicyBundle, PolicyCache};
+pub use policy::{ApprovalContext, PolicyDecision, PolicyEngine, PolicyError, PolicyRequest, BASE_POLICY};
+pub use risk::{RiskAssessment, RiskClassifier, RiskContext, RiskModel};
+
+/// 守卫模块标识；作为被控端库运行，不单独暴露服务端口。
+pub const GUARD_NAME: &str = "tz-guard";

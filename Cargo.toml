@@ -25,6 +25,8 @@ prost-types = "0.14"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
+cedar-policy = "4.15"
+ed25519-dalek = { version = "2", features = ["rand_core"] }
 thiserror = "2"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "io-util", "signal"] }
 tracing = "0.1"

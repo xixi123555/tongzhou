@@ -14,5 +14,5 @@ name = "tz-policy"
 path = "src/main.rs"
 
 [dependencies]
-tracing.workspace = true
-tz-telemetry.workspace = true
+thiserror.workspace = true
+tz-guard = { path = "../../crates/tz-guard" }

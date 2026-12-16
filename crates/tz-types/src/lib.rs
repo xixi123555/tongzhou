@@ -58,6 +58,8 @@ pub mod tz {
 
     /// `tz.audit.v1`：审计记录与校验结果。
     pub mod audit {
+        // protoc-gen-tonic 生成代码含空文档注释，clippy empty_docs 在此模块豁免。
+        #[allow(clippy::empty_docs)]
         pub mod v1 {
             include!("gen/tz/audit/v1/tz.audit.v1.rs");
         }

@@ -14,5 +14,15 @@ name = "tz-audit-ledger"
 path = "src/main.rs"
 
 [dependencies]
+anyhow.workspace = true
+ed25519-dalek.workspace = true
+hex.workspace = true
+prost.workspace = true
+rand.workspace = true
+tokio.workspace = true
+tokio-stream.workspace = true
+tonic.workspace = true
 tracing.workspace = true
+tz-audit = { path = "../../crates/tz-audit" }
 tz-telemetry.workspace = true
+tz-types = { path = "../../crates/tz-types" }

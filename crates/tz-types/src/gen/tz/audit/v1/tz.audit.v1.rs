@@ -47,4 +47,50 @@ pub struct AuditVerifyResult {
     #[prost(string, repeated, tag = "3")]
     pub errors: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
+/// 审计账本追加请求。
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AppendRequest {
+    #[prost(message, optional, tag = "1")]
+    pub record: ::core::option::Option<AuditRecord>,
+}
+/// 审计账本追加回执：账本序号、头部哈希与账本时间戳签名。
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AppendResponse {
+    #[prost(message, optional, tag = "1")]
+    pub record: ::core::option::Option<AuditRecord>,
+    #[prost(uint64, tag = "2")]
+    pub ledger_record_count: u64,
+    #[prost(string, tag = "3")]
+    pub ledger_head_hash: ::prost::alloc::string::String,
+    #[prost(bytes = "vec", tag = "4")]
+    pub ledger_signature: ::prost::alloc::vec::Vec<u8>,
+    #[prost(int64, tag = "5")]
+    pub anchored_ts_ms: i64,
+}
+/// 查询某会话的全部审计记录（按账本追加顺序）。
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListSessionRequest {
+    #[prost(string, tag = "1")]
+    pub session_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListSessionResponse {
+    #[prost(message, repeated, tag = "1")]
+    pub records: ::prost::alloc::vec::Vec<AuditRecord>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct VerifySessionRequest {
+    #[prost(string, tag = "1")]
+    pub session_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct VerifySessionResponse {
+    #[prost(bool, tag = "1")]
+    pub valid: bool,
+    #[prost(uint64, tag = "2")]
+    pub record_count: u64,
+    #[prost(string, repeated, tag = "3")]
+    pub errors: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+include!("tz.audit.v1.tonic.rs");
 // @@protoc_insertion_point(module)

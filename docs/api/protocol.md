@@ -10,7 +10,7 @@
 | `tz.session.v1` | `proto/tz/session/v1/session.proto` | 会话、参与者、按意图授权 Grant |
 | `tz.action.v1` | `proto/tz/action/v1/observation.proto`、`action.proto` | 观测、元素、动作请求、动作结果、风险等级 |
 | `tz.event.v1` | `proto/tz/event/v1/events.proto` | 会话事件流、审批卡片、交接请求、反诈告警 |
-| `tz.audit.v1` | `proto/tz/audit/v1/audit.proto` | 审计记录与校验结果 |
+| `tz.audit.v1` | `proto/tz/audit/v1/audit.proto` | 审计记录、校验结果与审计账本 gRPC 服务（Append/ListSession/VerifySession） |
 | `tz.task.v1` | `proto/tz/task/v1/task.proto` | 异步任务与状态机 |
 | `tz.input.v1` | `proto/tz/input/v1/input.proto` | 104 键 KeyCode、鼠标/键盘/文本/滚轮输入事件（归一化坐标） |
 | `tz.transport.v1` | `proto/tz/transport/v1/signaling.proto`、`data.proto` | WebSocket 信令（登记、连接请求、Offer/Answer、ICE、TURN 配置）、DataChannel 信封（输入、画质、关键帧、剪贴板、Ping/Pong、统计） |
