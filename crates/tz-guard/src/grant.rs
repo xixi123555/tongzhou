@@ -21,7 +21,7 @@ pub enum GrantTemplate {
     FixPrinter,
     /// 处理网络问题。
     Network,
-    /// 完全控制（CRITICAL 仍需强认证审批）。
+    /// 完全控制（HIGH 需审批，CRITICAL 需强认证审批）。
     FullControl,
 }
 
@@ -107,7 +107,7 @@ impl GrantTemplate {
                 allowed_paths: Vec::new(),
                 allowed_domains: Vec::new(),
                 allowed_action_kinds: Vec::new(),
-                max_auto_risk: RiskLevel::High as i32,
+                max_auto_risk: RiskLevel::Medium as i32,
                 redaction: RedactionLevel::Standard as i32,
                 expires_ts_ms: now_ms + FULL_CONTROL_GRANT_TTL_MS,
                 allow_file_transfer: true,

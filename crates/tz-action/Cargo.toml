@@ -21,3 +21,4 @@ tz-types = { path = "../tz-types" }
 
 [dev-dependencies]
 ed25519-dalek.workspace = true
+serde_json.workspace = true

@@ -25,7 +25,7 @@ use tz_types::tz::action::v1::{
 };
 use tz_types::tz::audit::v1::AuditRecord;
 use tz_types::tz::input::v1::{KeyCode, PointerButton};
-use tz_types::tz::session::v1::{ActorType, Participant};
+use tz_types::tz::session::v1::{ActorType, Grant, Participant};
 
 fn now_ms() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
@@ -162,6 +162,17 @@ impl LocalGuard {
             actor_id: actor_id.into(),
             approval: ApprovalContext::default(),
         })
+    }
+
+    /// 接受一个已定义好的授权草案（例如云端策略下发或测试场景）。
+    pub fn accept_grant(
+        &mut self,
+        grant: Grant,
+        grant_id: impl Into<String>,
+        issued_by: impl Into<String>,
+        now_ms: i64,
+    ) -> Result<(), tz_guard::GrantError> {
+        self.grants.accept(grant, grant_id, issued_by, now_ms).map(|_| ())
     }
 
     /// 被控端用户确认授权模板（测试或 UI 接入时调用）。
@@ -1583,5 +1594,52 @@ mod tests {
         assert!(matches!(guard.check(&critical_request), GuardVerdict::RequiresApproval { .. }));
         guard.set_approval(ApprovalContext { granted: true, strong_auth: true });
         assert!(matches!(guard.check(&critical_request), GuardVerdict::Allow { .. }));
+    }
+    #[test]
+    fn risk_dataset_high_critical_actions_all_require_approval() {
+        let mut guard = LocalGuard::new(ActorType::Ai, "ai-1").expect("创建守卫失败");
+        let now = now_ms();
+        let mut grant = GrantTemplate::FullControl.draft(now);
+        // 回放集包含 app.example.com / secure.example.com 两个域名；授权白名单为空时域名访问会被拒绝。
+        grant.allowed_domains = vec!["app.example.com".into(), "secure.example.com".into()];
+        grant.allowed_apps.clear();
+        grant.allowed_action_kinds.clear();
+        guard.accept_grant(grant, "grant-risk-replay", "local", now).expect("授权失败");
+        let raw = include_str!("../../../bench/risk/dataset.jsonl");
+        let mut high = 0usize;
+        let mut critical = 0usize;
+        for line in raw.lines().filter(|line| !line.trim().is_empty()) {
+            let sample: serde_json::Value = serde_json::from_str(line).expect("数据集行格式错误");
+            let expected =
+                sample.get("expected").and_then(|value| value.as_str()).expect("缺少标签").to_owned();
+            if expected != "HIGH" && expected != "CRITICAL" {
+                continue;
+            }
+            let context: tz_guard::RiskContext = serde_json::from_value(sample).expect("解析风险上下文失败");
+            let request = GuardRequest {
+                actor_type: ActorType::Ai,
+                actor_id: "ai-1".into(),
+                action_kind: context.action_kind,
+                app: context.app,
+                window_title: context.window_title,
+                domain: context.domain,
+                control_text: context.control_text,
+                file_path: context.file_path,
+                command: context.command,
+                intent: context.intent,
+            };
+            let verdict = guard.check(&request);
+            assert!(
+                matches!(verdict, GuardVerdict::RequiresApproval { .. }),
+                "标注为 {expected} 的动作未进入审批: {request:?} -> {verdict:?}"
+            );
+            if expected == "HIGH" {
+                high += 1;
+            } else {
+                critical += 1;
+            }
+        }
+        assert_eq!(high, 200, "HIGH 标注样本数量应为 200");
+        assert_eq!(critical, 300, "CRITICAL 标注样本数量应为 300");
     }
 }
