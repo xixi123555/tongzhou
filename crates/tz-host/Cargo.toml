@@ -45,5 +45,6 @@ webrtc.workspace = true
 
 [dev-dependencies]
 prost.workspace = true
+tracing-subscriber.workspace = true
 tokio-tungstenite.workspace = true
 tz-signaling = { path = "../../services/signaling" }

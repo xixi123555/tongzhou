@@ -6625,6 +6625,7 @@ dependencies = [
  "tonic",
  "tonic-prost",
  "tracing",
+ "tracing-subscriber",
  "tz-action",
  "tz-capture",
  "tz-codec",

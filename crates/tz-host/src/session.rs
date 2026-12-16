@@ -22,7 +22,6 @@ use tokio::sync::{mpsc, watch};
 use tokio::time::timeout;
 use tz_input::null::NullInjector;
 use tz_input::{create_injector, InputInjector};
-use tz_types::tz::input::v1::input_event::Kind as InputKind;
 use tz_types::tz::transport::v1::data_message::Kind as DataKind;
 use tz_types::tz::transport::v1::signaling_message::Kind as SignalKind;
 use tz_types::tz::transport::v1::{
@@ -397,15 +396,7 @@ async fn control_loop(
                 let Some(kind) = message.kind else { continue };
                 match kind {
                     DataKind::Input(event) => {
-                        tracing::debug!(input = ?event.kind, "收到控制端输入");
-                        match event.kind.as_ref() {
-                            Some(InputKind::ReleaseAll(_)) => injector.release_all(),
-                            _ => {
-                                if let Err(error) = injector.inject(&event) {
-                                    tracing::warn!(%error, "输入注入失败");
-                                }
-                            }
-                        }
+                        crate::privacy::handle_input_event(&event, injector);
                     }
                     DataKind::Quality(request) => {
                         let preset = QualityPreset::try_from(request.preset)
