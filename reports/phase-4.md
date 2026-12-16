@@ -2,6 +2,7 @@
 
 - 提交：见 git 历史（本轮 P4-1）
 - 已完成：
+  - 本轮 P4-2 部分：新增 AI 协作组件层（AiCursor/AiStepTimeline/TakeoverBanner/HandoffRequestCard/AiCollabPanel）；4 个组件测试 + 6 个 Storybook story/axe 检查通过；未接入会话事件流/E2E。
   - 本轮 P4-3 部分：新增 ApprovalCard（四行字段、截图高亮、批准/拒绝/同类批准仅 HIGH、CRITICAL 强认证提示）；3 个组件测试与 Storybook axe 检查通过；未接会话事件流/通知/生物识别。
   - P4-1 控制权仲裁核心：`crates/tz-arbiter` 5 状态机、输入来源区分、抢占效果、交接完整性校验、交还/重授权规则、`ControlChangedEvent` 事件、属性测试与穷举状态×事件测试；抢占仲裁延迟 p99 = 0.0001ms（内部转移）。
   - P4-3 部分：`tz-guard::approval` 审批卡片数据、默认 5 分钟超时拒绝、CRITICAL 强认证、仅 HIGH 同类操作批准、审批事件；P2-3 风险集回放 500/500 HIGH/CRITICAL 进入审批（C2.3=1.0000）、700 LOW/MEDIUM 无多余审批（C2.5=0.0000）；`bench/approval` 已接入 `make bench`。
