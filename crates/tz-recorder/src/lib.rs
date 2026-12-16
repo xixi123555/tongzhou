@@ -229,6 +229,34 @@ pub fn storyboard_to_task_replay(
     }
 }
 
+/// 把 TaskReplay 上传到编排器 `/v1/tasks/{task_id}/replay`（同步 blocking 客户端）。
+/// 用于录制完成后由后台/CLI 调用；请求体为 `PutTaskReplayRequest` proto JSON。
+pub fn upload_task_replay(
+    base_url: &str,
+    task_id: &str,
+    replay: &tz_types::tz::task::v1::TaskReplay,
+) -> Result<(), String> {
+    let request = tz_types::tz::task::v1::PutTaskReplayRequest {
+        task_id: task_id.to_owned(),
+        replay: Some(replay.clone()),
+    };
+    let body = tz_types::protojson::message_to_json("tz.task.v1.PutTaskReplayRequest", &request)
+        .map_err(|error| format!("序列化回放请求失败: {error}"))?;
+    let client = reqwest::blocking::Client::builder()
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+        .map_err(|error| format!("创建 HTTP 客户端失败: {error}"))?;
+    let response = client
+        .post(format!("{}/v1/tasks/{}/replay", base_url.trim_end_matches('/'), task_id))
+        .json(&body)
+        .send()
+        .map_err(|error| format!("上传回放失败: {error}"))?;
+    if !response.status().is_success() {
+        return Err(format!("上传回放返回 HTTP {}", response.status()));
+    }
+    Ok(())
+}
+
 /// 录制错误。
 #[derive(Debug, thiserror::Error)]
 pub enum RecorderError {
