@@ -135,3 +135,5 @@ P1 阶段使用进程内存储（见 `docs/adr/0003-identity-in-memory-store.md`
 
 - Agent 接入快速开始：`docs/agent-quickstart.md`
 - 客观阻塞与替代建议：`docs/blockers.md`
+
+- 当前实施结论：`reports/FINAL_STATUS.md`

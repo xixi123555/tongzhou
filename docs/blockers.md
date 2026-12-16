@@ -87,3 +87,9 @@
 - 现象：没有 Linux Wayland（GNOME/KDE）主机，也没有可用的 Windows GPU 测试机；仓库已完成 macOS 路径与 Windows 条件编译代码，但 PipeWire/portal、libei、AT-SPI2 与 Windows UIA/DXGI 真机行为无法在本地验证；F1～F5 的多平台安装包/权限/启动指标也无法完成。
 - 已处理：Windows 目标的交叉编译检查与本地 macOS 全量测试已执行；P10-2 仍保持待实现/未验证标记。
 - 建议：在 Linux Wayland 与 Windows 物理机/VM 池上补齐 P10-1/P10-2 验收与 CI 三平台矩阵（B-4）；在此之前不能宣称 P10 完成。
+
+## B-15 两个主流 MCP 客户端未安装，无法做人工交叉验证（P3-5、B1.1）
+
+- 现象：本机没有 Claude Desktop、Cursor 等主流 MCP 客户端，也没有可用的图形桌面登录会话供人工验证；无法按 P3-5 任务卡要求“至少 2 个主流 MCP 客户端手工验证可用”。
+- 已处理：MCP stdio/HTTP 传输、8 个 tz_* 工具、资源模板、鉴权与 HTTP JSON-RPC conformance 自动化测试均通过；`docs/agent-quickstart.md` 提供了 Claude Desktop/Cursor 的 stdio 配置样例。
+- 建议：在安装 Claude Desktop、Cursor 的机器上按 quickstart 配置 `tz-mcp-server`，验证 `tz_list_devices/tz_start_session/tz_observe/tz_act` 并记录客户端版本与结果；在此之前不能宣称“两个主流客户端手工验证”已完成。
