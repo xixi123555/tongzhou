@@ -686,7 +686,18 @@ impl ActionEngine {
             },
             intent: request.intent.clone(),
         };
-        let verdict = self.guard.check(&guard_request);
+        let mut verdict = self.guard.check(&guard_request);
+        // 已批准的“本任务内同类操作”对后续同任务/动作类型/应用的动作直接放行（仅 HIGH 且已由审批存储记录）。
+        if let (GuardVerdict::RequiresApproval { risk, reasons }, Some(store)) = (&verdict, &self.approvals) {
+            let approved = store.lock().unwrap_or_else(|error| error.into_inner()).is_same_kind_approved(
+                &request.task_id,
+                &action_kind,
+                &guard_request.app,
+            );
+            if approved {
+                verdict = GuardVerdict::Allow { risk: *risk, reasons: reasons.clone() };
+            }
+        }
         match verdict {
             GuardVerdict::Deny { risk, reasons } => {
                 let audit_id = self.append_audit(request, "POLICY_DENY", "DENY");
@@ -2123,6 +2134,55 @@ mod tests {
             .expect("缺少拒绝结果");
         assert_eq!(denied.status, ActStatus::Denied as i32);
         assert!(log.snapshot().is_empty(), "拒绝后不应注入");
+    }
+
+    #[test]
+    fn approved_same_kind_allows_subsequent_matching_action() {
+        let mut observation = observation("确定", None);
+        observation.screenshot = vec![0x89, b'P', b'N', b'G'];
+        let snapshot_id = observation.snapshot_id.clone();
+        let log = EventLog::new();
+        let calls = Arc::new(Mutex::new(Vec::new()));
+        let store = Arc::new(Mutex::new(ApprovalStore::new()));
+        let (approval_id, now) = {
+            let mut guard = store.lock().unwrap();
+            let now = now_ms();
+            let approval = guard
+                .create(
+                    ApprovalDraft {
+                        session_id: "s1".into(),
+                        task_id: "t1".into(),
+                        actor_type: ActorType::Ai,
+                        actor_display_name: "AI 助手".into(),
+                        action_kind: "click".into(),
+                        app: "control.exe".into(),
+                        action_summary: "点击按钮".into(),
+                        target_summary: "设置".into(),
+                        reason: "修复".into(),
+                        risk: RiskLevel::High,
+                        screenshot: vec![0x89, b'P', b'N', b'G'],
+                        highlight: None,
+                        expires_ts_ms: None,
+                    },
+                    now,
+                )
+                .expect("创建审批失败");
+            guard
+                .resolve(&approval.approval_id, ApprovalDecision::ApproveSameKind, "child", false, now)
+                .expect("同类批准失败");
+            (approval.approval_id, now)
+        };
+        let _ = (approval_id, now);
+        let mut engine = ActionEngine::new(
+            Box::new(ScriptedProvider::new(vec![observation.clone(), observation])),
+            Box::new(NullInjector::with_log(log.clone())),
+            Box::new(FakePlatform { clipboard: String::new(), calls }),
+            Box::new(PendingGuard),
+        )
+        .with_approval_store(store);
+        let result = engine.act(click_ref(&snapshot_id, "e1"));
+        assert_eq!(result.status, ActStatus::Ok as i32, "同类批准应放行：{}", result.message);
+        assert!(!log.snapshot().is_empty());
     }
 }
 
