@@ -273,7 +273,13 @@ const entries = [
   },
 ];
 
-const playbooks = entries.map(({ queries: _queries, ...playbook }) => playbook);
+const playbooks = entries.map((entry) => ({
+  id: entry.id,
+  name: entry.name,
+  description: entry.description,
+  apps: entry.apps,
+  symptoms: entry.symptoms,
+}));
 const queries = entries.flatMap((entry) =>
   entry.queries.slice(0, 4).map((query) => ({ query, expected_id: entry.id })),
 );
