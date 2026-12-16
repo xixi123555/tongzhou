@@ -11,5 +11,9 @@ fn main() {
         }
         Err(error) => eprintln!("telemetry 初始化失败: {error}"),
     }
-    println!("{service}: 尚未实现");
+    let store = tz_playbook::PlaybookStore::new();
+    println!(
+        "{service}: 已加载 Playbook 存储（{} 条），gRPC/HTTP API 与 pgvector 持久化待接入",
+        store.list_playbooks().len()
+    );
 }

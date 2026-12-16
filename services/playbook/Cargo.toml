@@ -14,5 +14,8 @@ name = "tz-playbook"
 path = "src/main.rs"
 
 [dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
 tracing.workspace = true
 tz-telemetry.workspace = true
