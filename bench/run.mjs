@@ -111,6 +111,11 @@ const suites = [
     args: [path.join(root, 'bench', 'idempotency', 'run.mjs')],
   },
   {
+    name: '过期引用',
+    command: process.execPath,
+    args: [path.join(root, 'bench', 'stale-ref', 'run.mjs')],
+  },
+  {
     name: 'TZ-Bench 校验',
     command: process.execPath,
     args: [path.join(root, 'bench', 'tz-bench', 'run.mjs'), '--validate-only'],
