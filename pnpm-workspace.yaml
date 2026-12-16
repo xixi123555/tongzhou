@@ -3,4 +3,5 @@ packages:
   - packages/ui
   - packages/sdk-ts
 allowBuilds:
+  "@bufbuild/buf": true
   esbuild: true

@@ -1,0 +1,46 @@
+syntax = "proto3";
+
+package tz.common.v1;
+
+// 归一化坐标点：x、y 取值 0.0~1.0，相对于所属显示器。
+message Point {
+  double x = 1;
+  double y = 2;
+}
+
+// 归一化矩形区域：x、y 为左上角，width、height 为宽高，均相对于所属显示器。
+message Rect {
+  double x = 1;
+  double y = 2;
+  double width = 3;
+  double height = 4;
+}
+
+// 显示器信息。像素尺寸只在平台适配层使用，对外坐标一律归一化。
+message Display {
+  string display_id = 1;
+  string name = 2;
+  uint32 width_px = 3;
+  uint32 height_px = 4;
+  double scale_factor = 5;
+  bool primary = 6;
+}
+
+// 窗口信息。
+message WindowInfo {
+  string window_id = 1;
+  string title = 2;
+  string app_id = 3;
+  string process_name = 4;
+  bool focused = 5;
+  Rect bounds = 6;
+  string display_id = 7;
+}
+
+// 截图编码格式。
+enum ImageFormat {
+  IMAGE_FORMAT_UNSPECIFIED = 0;
+  IMAGE_FORMAT_WEBP = 1;
+  IMAGE_FORMAT_PNG = 2;
+  IMAGE_FORMAT_JPEG = 3;
+}

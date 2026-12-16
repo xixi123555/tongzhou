@@ -11,6 +11,10 @@
     "build": "tsc --noEmit"
   },
   "devDependencies": {
+    "ts-proto": "2.25.0",
     "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "2.17.0"
   }
 }

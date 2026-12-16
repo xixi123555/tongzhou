@@ -1,0 +1,151 @@
+syntax = "proto3";
+
+package tz.event.v1;
+
+import "tz/action/v1/action.proto";
+import "tz/common/v1/common.proto";
+import "tz/session/v1/session.proto";
+
+// 控制权状态。
+enum ControlState {
+  CONTROL_STATE_UNSPECIFIED = 0;
+  CONTROL_STATE_HUMAN_ACTIVE = 1;
+  CONTROL_STATE_AI_ACTIVE = 2;
+  CONTROL_STATE_HANDOFF_PENDING = 3;
+  CONTROL_STATE_PAUSED = 4;
+  CONTROL_STATE_STOPPED = 5;
+}
+
+// AI 请求交接给人的原因。
+enum HandoffReason {
+  HANDOFF_REASON_UNSPECIFIED = 0;
+  HANDOFF_REASON_CAPTCHA = 1;
+  HANDOFF_REASON_NEED_DECISION = 2;
+  HANDOFF_REASON_LOGIN_REQUIRED = 3;
+  HANDOFF_REASON_APPROVAL = 4;
+  HANDOFF_REASON_STUCK = 5;
+}
+
+// 会话开始。
+message SessionStartedEvent {
+  tz.session.v1.Session session = 1;
+}
+
+// 控制权变化。
+message ControlChangedEvent {
+  string session_id = 1;
+  ControlState state = 2;
+  tz.session.v1.ActorType actor_type = 3;
+  string actor_id = 4;
+  int64 ts_ms = 5;
+  string reason = 6;
+}
+
+// 动作开始。
+message ActionStartedEvent {
+  string session_id = 1;
+  string task_id = 2;
+  uint32 step = 3;
+  string action_id = 4;
+  string intent = 5;
+  tz.session.v1.ActorType actor_type = 6;
+  int64 ts_ms = 7;
+}
+
+// 动作结束。
+message ActionFinishedEvent {
+  string session_id = 1;
+  string action_id = 2;
+  tz.action.v1.ActResult result = 3;
+  int64 ts_ms = 4;
+}
+
+// 审批卡片内容：谁、做什么、在哪、为什么，以及动作前截图与目标高亮。
+message ApprovalRequest {
+  string approval_id = 1;
+  string session_id = 2;
+  string task_id = 3;
+  tz.session.v1.ActorType actor_type = 4;
+  string actor_display_name = 5;
+  string action_summary = 6;
+  string target_summary = 7;
+  string reason = 8;
+  tz.action.v1.RiskLevel risk = 9;
+  bytes screenshot = 10;
+  tz.common.v1.Rect highlight = 11;
+  bool allow_same_kind = 12;
+  int64 expires_ts_ms = 13;
+}
+
+// 审批请求已发出。
+message ApprovalRequestedEvent {
+  ApprovalRequest request = 1;
+}
+
+// 审批已有结果。
+message ApprovalResolvedEvent {
+  string approval_id = 1;
+  bool granted = 2;
+  string resolved_by = 3;
+  string decision = 4;
+  int64 ts_ms = 5;
+}
+
+// 请求人工交接。
+message HandoffRequestedEvent {
+  string session_id = 1;
+  HandoffReason reason = 2;
+  string message = 3;
+  bytes screenshot = 4;
+  int64 ts_ms = 5;
+}
+
+// 已应用打码。
+message RedactionAppliedEvent {
+  string session_id = 1;
+  repeated string redacted_regions = 2;
+  int64 ts_ms = 3;
+}
+
+// 反诈告警。
+message AntiFraudAlertEvent {
+  string session_id = 1;
+  tz.action.v1.RiskLevel risk = 2;
+  string summary = 3;
+  repeated string signals = 4;
+  int64 ts_ms = 5;
+}
+
+// 任务进度。
+message TaskProgressEvent {
+  string task_id = 1;
+  string session_id = 2;
+  string status = 3;
+  string message = 4;
+  uint32 step = 5;
+  int64 ts_ms = 6;
+}
+
+// 会话结束。
+message SessionEndedEvent {
+  string session_id = 1;
+  string reason = 2;
+  int64 ts_ms = 3;
+}
+
+// 会话事件流（6.8）。
+message SessionEvent {
+  oneof event {
+    SessionStartedEvent session_started = 1;
+    ControlChangedEvent control_changed = 2;
+    ActionStartedEvent action_started = 3;
+    ActionFinishedEvent action_finished = 4;
+    ApprovalRequestedEvent approval_requested = 5;
+    ApprovalResolvedEvent approval_resolved = 6;
+    HandoffRequestedEvent handoff_requested = 7;
+    RedactionAppliedEvent redaction_applied = 8;
+    AntiFraudAlertEvent anti_fraud_alert = 9;
+    TaskProgressEvent task_progress = 10;
+    SessionEndedEvent session_ended = 11;
+  }
+}

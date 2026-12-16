@@ -39,8 +39,8 @@ test:
 	pnpm test
 
 proto:
-	buf lint
-	buf generate
+	./node_modules/.bin/buf lint
+	PATH="$(HOME)/.cargo/bin:$$PATH" ./node_modules/.bin/buf generate
 
 bench:
 	node bench/run.mjs

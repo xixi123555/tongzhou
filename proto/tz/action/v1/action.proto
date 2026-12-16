@@ -1,0 +1,224 @@
+syntax = "proto3";
+
+package tz.action.v1;
+
+import "tz/action/v1/observation.proto";
+import "tz/common/v1/common.proto";
+
+// 动作定位方式：元素引用优先，其次归一化坐标，最后语义查询。
+message Target {
+  oneof locator {
+    string element_ref = 1;
+    tz.common.v1.Point point = 2;
+    ElementQuery query = 3;
+  }
+  string snapshot_id = 4;
+}
+
+// 按 role / name / 文本语义查找元素。
+message ElementQuery {
+  string role = 1;
+  string name = 2;
+  string text = 3;
+  bool exact = 4;
+  string window_id = 5;
+}
+
+// 窗口标题条件。
+message WindowTitleCondition {
+  string contains = 1;
+}
+
+// 界面文本条件。
+message TextCondition {
+  string text = 1;
+}
+
+// 执行前必须满足的条件，不满足返回 PRECONDITION_FAILED。
+message Precondition {
+  oneof kind {
+    WindowTitleCondition foreground_window_title = 1;
+    ElementQuery element_exists = 2;
+    TextCondition text_visible = 3;
+    WindowTitleCondition window_exists = 4;
+  }
+}
+
+// 执行后校验的条件，不满足返回 EXPECTATION_FAILED。
+message Expectation {
+  oneof kind {
+    ElementQuery element_appears = 1;
+    ElementQuery element_disappears = 2;
+    WindowTitleCondition window_title = 3;
+    TextCondition text_appears = 4;
+  }
+  uint32 timeout_ms = 5;
+}
+
+// 等待动作的条件。
+message WaitCondition {
+  oneof kind {
+    ElementQuery element_appears = 1;
+    ElementQuery element_disappears = 2;
+    WindowTitleCondition window_title = 3;
+    TextCondition text_appears = 4;
+    TextCondition text_disappears = 5;
+  }
+}
+
+// 点击：button 为 left/right/middle，count 为 1/2。
+message Click {
+  Target target = 1;
+  string button = 2;
+  uint32 count = 3;
+  repeated string modifiers = 4;
+}
+
+// 键入文本；clear_first 为真时先清空目标输入框。
+message TypeText {
+  Target target = 1;
+  string text = 2;
+  bool clear_first = 3;
+}
+
+// 组合键，例如 ["ctrl", "s"]。
+message KeyCombo {
+  repeated string keys = 1;
+}
+
+// 滚动：direction 为 up/down/left/right。
+message Scroll {
+  Target target = 1;
+  string direction = 2;
+  int32 amount = 3;
+}
+
+// 拖拽：from、to 为归一化坐标。
+message Drag {
+  tz.common.v1.Point from = 1;
+  tz.common.v1.Point to = 2;
+  string button = 3;
+}
+
+// 聚焦窗口。
+message FocusWindow {
+  string window_id = 1;
+}
+
+// 启动应用。
+message LaunchApp {
+  string app_id = 1;
+  repeated string args = 2;
+}
+
+// 等待条件成立。
+message WaitFor {
+  WaitCondition condition = 1;
+  uint32 timeout_ms = 2;
+}
+
+// 写入剪贴板。
+message ClipboardSet {
+  string text = 1;
+}
+
+// 读取剪贴板。
+message ClipboardGet {}
+
+// 文件传输：direction 为 upload/download。
+message FileTransfer {
+  string direction = 1;
+  string local_path = 2;
+  string remote_path = 3;
+  string file_id = 4;
+  uint64 size = 5;
+}
+
+// 执行命令行：永远是 CRITICAL 风险。
+message RunCommand {
+  repeated string argv = 1;
+  string cwd = 2;
+  uint32 timeout_ms = 3;
+}
+
+// 通过无障碍接口直接设值。
+message SetValue {
+  Target target = 1;
+  string value = 2;
+}
+
+// 通过无障碍接口触发控件默认动作。
+message Invoke {
+  Target target = 1;
+}
+
+// 一个动作。
+message Action {
+  oneof kind {
+    Click click = 1;
+    TypeText type_text = 2;
+    KeyCombo key_combo = 3;
+    Scroll scroll = 4;
+    Drag drag = 5;
+    FocusWindow focus_window = 6;
+    LaunchApp launch_app = 7;
+    WaitFor wait_for = 8;
+    ClipboardSet clipboard_set = 9;
+    ClipboardGet clipboard_get = 10;
+    FileTransfer file_transfer = 11;
+    RunCommand run_command = 12;
+    SetValue set_value = 13;
+    Invoke invoke = 14;
+  }
+}
+
+// 动作请求。所有动作（人、AI、剧本）都走同一条通道。
+message ActRequest {
+  string session_id = 1;
+  string task_id = 2;
+  uint32 step = 3;
+  string idempotency_key = 4;
+  Action action = 5;
+  Precondition precondition = 6;
+  Expectation expect = 7;
+  string intent = 8;
+  uint32 timeout_ms = 9;
+  bool dry_run = 10;
+}
+
+// 风险等级。
+// 方案第 6.3 节使用了 LOW/MEDIUM/HIGH/CRITICAL 命名，这里保持契约原样，
+// 因此在 buf.yaml 中豁免 ENUM_VALUE_PREFIX / ENUM_ZERO_VALUE_SUFFIX 规则。
+enum RiskLevel {
+  RISK_UNSPECIFIED = 0;
+  LOW = 1;
+  MEDIUM = 2;
+  HIGH = 3;
+  CRITICAL = 4;
+}
+
+// 动作结果状态。
+enum ActStatus {
+  ACT_STATUS_UNSPECIFIED = 0;
+  ACT_STATUS_OK = 1;
+  ACT_STATUS_PRECONDITION_FAILED = 2;
+  ACT_STATUS_EXPECTATION_FAILED = 3;
+  ACT_STATUS_STALE_REF = 4;
+  ACT_STATUS_NOT_FOUND = 5;
+  ACT_STATUS_DENIED = 6;
+  ACT_STATUS_PENDING_APPROVAL = 7;
+  ACT_STATUS_PREEMPTED_BY_HUMAN = 8;
+  ACT_STATUS_TIMEOUT = 9;
+  ACT_STATUS_ERROR = 10;
+}
+
+// 动作结果。
+message ActResult {
+  ActStatus status = 1;
+  string message = 2;
+  uint32 duration_ms = 3;
+  Observation observation_delta = 4;
+  string audit_record_id = 5;
+  RiskLevel risk = 6;
+  repeated string suggestions = 7;
+}

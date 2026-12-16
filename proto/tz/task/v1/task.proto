@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+package tz.task.v1;
+
+import "tz/session/v1/session.proto";
+
+// 异步任务状态机。
+enum TaskStatus {
+  TASK_STATUS_UNSPECIFIED = 0;
+  TASK_STATUS_QUEUED = 1;
+  TASK_STATUS_RUNNING = 2;
+  TASK_STATUS_WAITING_APPROVAL = 3;
+  TASK_STATUS_WAITING_HUMAN = 4;
+  TASK_STATUS_SUCCEEDED = 5;
+  TASK_STATUS_FAILED = 6;
+  TASK_STATUS_CANCELLED = 7;
+}
+
+// 异步任务。
+message Task {
+  string task_id = 1;
+  string host_device_id = 2;
+  string instruction = 3;
+  string grant_id = 4;
+  TaskStatus status = 5;
+  int64 created_ts_ms = 6;
+  int64 deadline_ts_ms = 7;
+  int64 updated_ts_ms = 8;
+  string failure_reason = 9;
+  string result_summary = 10;
+  uint32 attempts = 11;
+  tz.session.v1.Participant requester = 12;
+}

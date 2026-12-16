@@ -1,0 +1,77 @@
+syntax = "proto3";
+
+package tz.session.v1;
+
+import "tz/action/v1/action.proto";
+
+// 会话模式。
+enum SessionMode {
+  SESSION_MODE_UNSPECIFIED = 0;
+  SESSION_MODE_VIEW = 1;
+  SESSION_MODE_CONTROL = 2;
+  SESSION_MODE_AGENT = 3;
+  SESSION_MODE_ASYNC_TASK = 4;
+}
+
+// 传输形态。
+enum TransportProfile {
+  TRANSPORT_PROFILE_UNSPECIFIED = 0;
+  TRANSPORT_PROFILE_PIXEL = 1;
+  TRANSPORT_PROFILE_SEMANTIC = 2;
+  TRANSPORT_PROFILE_HYBRID = 3;
+}
+
+// 参与者类型。
+enum ActorType {
+  ACTOR_TYPE_UNSPECIFIED = 0;
+  ACTOR_TYPE_HUMAN_REMOTE = 1;
+  ACTOR_TYPE_HUMAN_LOCAL = 2;
+  ACTOR_TYPE_AI = 3;
+  ACTOR_TYPE_SYSTEM = 4;
+}
+
+// 打码等级。
+enum RedactionLevel {
+  REDACTION_LEVEL_UNSPECIFIED = 0;
+  REDACTION_LEVEL_OFF = 1;
+  REDACTION_LEVEL_STANDARD = 2;
+  REDACTION_LEVEL_STRICT = 3;
+}
+
+// 会话。
+message Session {
+  string session_id = 1;
+  string host_device_id = 2;
+  repeated Participant participants = 3;
+  SessionMode mode = 4;
+  TransportProfile transport = 5;
+  string grant_id = 6;
+  int64 created_ts_ms = 7;
+  int64 expires_ts_ms = 8;
+}
+
+// 会话参与者。
+message Participant {
+  string participant_id = 1;
+  ActorType actor_type = 2;
+  string display_name = 3;
+  string model_id = 4;
+}
+
+// 按意图授权：控制端或 AI 以自然语言提出用途，经被控端用户同意后生效。
+message Grant {
+  reserved 2;
+  reserved "purpose";
+
+  string grant_id = 1;
+  string intent_text = 3;
+  repeated string allowed_apps = 4;
+  repeated string allowed_paths = 5;
+  repeated string allowed_domains = 6;
+  repeated string allowed_action_kinds = 7;
+  tz.action.v1.RiskLevel max_auto_risk = 8;
+  RedactionLevel redaction = 9;
+  int64 expires_ts_ms = 10;
+  bool allow_file_transfer = 11;
+  string issued_by = 12;
+}

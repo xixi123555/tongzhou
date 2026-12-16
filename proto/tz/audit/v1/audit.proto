@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+package tz.audit.v1;
+
+import "tz/session/v1/session.proto";
+
+// 会话内一条审计记录。record_hash 覆盖前面所有字段的规范化序列化；
+// signature 为被控端设备密钥对记录哈希的 Ed25519 签名。
+message AuditRecord {
+  string record_id = 1;
+  uint64 seq = 2;
+  int64 ts_ms = 3;
+  string session_id = 4;
+  string task_id = 5;
+  tz.session.v1.Participant actor = 6;
+  string kind = 7;
+  bytes payload = 8;
+  string intent = 9;
+  string instruction_ref = 10;
+  string policy_decision = 11;
+  string before_frame_sha256 = 12;
+  string after_frame_sha256 = 13;
+  string prev_record_hash = 14;
+  string record_hash = 15;
+  bytes signature = 16;
+}
+
+// 审计链校验结果。
+message AuditVerifyResult {
+  bool valid = 1;
+  uint64 record_count = 2;
+  repeated string errors = 3;
+}

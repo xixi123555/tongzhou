@@ -1,0 +1,78 @@
+syntax = "proto3";
+
+package tz.action.v1;
+
+import "tz/common/v1/common.proto";
+
+// 观测模式。
+enum ObserveMode {
+  OBSERVE_MODE_UNSPECIFIED = 0;
+  OBSERVE_MODE_UI_TREE = 1;
+  OBSERVE_MODE_SCREENSHOT = 2;
+  OBSERVE_MODE_HYBRID = 3;
+  OBSERVE_MODE_OCR = 4;
+}
+
+// 感知来源。
+enum PerceptionSource {
+  PERCEPTION_SOURCE_UNSPECIFIED = 0;
+  PERCEPTION_SOURCE_A11Y = 1;
+  PERCEPTION_SOURCE_VISION = 2;
+  PERCEPTION_SOURCE_MIXED = 3;
+}
+
+// 全屏范围。
+message FullScreen {}
+
+// 前台窗口范围。
+message ForegroundWindow {}
+
+// 观测范围：全屏 / 指定显示器 / 前台窗口 / 指定窗口。
+message Scope {
+  oneof kind {
+    FullScreen full_screen = 1;
+    string display_id = 2;
+    ForegroundWindow foreground_window = 3;
+    string window_id = 4;
+  }
+}
+
+// 观测请求。
+message ObserveRequest {
+  string session_id = 1;
+  ObserveMode mode = 2;
+  Scope scope = 3;
+  uint32 max_elements = 4;
+  bool annotate_screenshot = 5;
+  tz.common.v1.ImageFormat image_format = 6;
+  uint32 image_max_edge_px = 7;
+  string since_snapshot_id = 8;
+}
+
+// 一次观测结果。元素引用绑定到 snapshot_id，界面变化后旧引用失效。
+message Observation {
+  string snapshot_id = 1;
+  int64 ts_ms = 2;
+  repeated tz.common.v1.Display displays = 3;
+  repeated tz.common.v1.WindowInfo windows = 4;
+  string focused_window_id = 5;
+  repeated Element elements = 6;
+  string compact_text = 7;
+  bytes screenshot = 8;
+  string screenshot_sha256 = 9;
+  repeated string redacted_regions = 10;
+  PerceptionSource source = 11;
+}
+
+// 可交互或可读的界面元素。
+message Element {
+  string ref = 1;
+  string role = 2;
+  string name = 3;
+  string value = 4;
+  repeated string states = 5;
+  tz.common.v1.Rect bounds = 6;
+  string window_id = 7;
+  string parent_ref = 8;
+  float confidence = 9;
+}

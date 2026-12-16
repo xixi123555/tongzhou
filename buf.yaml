@@ -1,0 +1,14 @@
+version: v2
+modules:
+  - path: proto
+lint:
+  use:
+    - STANDARD
+  except:
+    # 实施方案第 6.3 节把 RiskLevel 的枚举值定义为 LOW/MEDIUM/HIGH/CRITICAL，
+    # 为保持协议契约不变，这里豁免枚举值前缀与零值后缀规则。
+    - ENUM_VALUE_PREFIX
+    - ENUM_ZERO_VALUE_SUFFIX
+breaking:
+  use:
+    - FILE

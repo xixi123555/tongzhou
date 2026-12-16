@@ -21,6 +21,7 @@
     "acceptance": "node scripts/acceptance.mjs"
   },
   "devDependencies": {
+    "@bufbuild/buf": "1.76.0",
     "@eslint/js": "9.39.5",
     "@types/node": "24.10.1",
     "eslint": "9.39.5",
