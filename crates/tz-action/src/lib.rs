@@ -37,6 +37,18 @@ fn random_id(prefix: &str) -> String {
     format!("{prefix}-{}", bytes.iter().map(|b| format!("{b:02x}")).collect::<String>())
 }
 
+/// macOS 前台应用的辅助功能树观测源（P3-1）。
+#[cfg(target_os = "macos")]
+#[derive(Debug, Default)]
+pub struct MacAxObservationProvider;
+
+#[cfg(target_os = "macos")]
+impl ObservationProvider for MacAxObservationProvider {
+    fn observe(&mut self) -> anyhow::Result<Observation> {
+        tz_perception::observe_focused_application(300).map_err(|error| anyhow::anyhow!(error.to_string()))
+    }
+}
+
 /// 观测来源（生产环境为平台无障碍树/视觉感知，测试可注入脚本化序列）。
 pub trait ObservationProvider: Send {
     fn observe(&mut self) -> anyhow::Result<Observation>;
@@ -1641,5 +1653,36 @@ mod tests {
         }
         assert_eq!(high, 200, "HIGH 标注样本数量应为 200");
         assert_eq!(critical, 300, "CRITICAL 标注样本数量应为 300");
+    }
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn mac_ax_observation_provider_and_dry_run_targeting() {
+        if !tz_perception::is_trusted() {
+            eprintln!("跳过：当前进程没有 macOS 辅助功能权限");
+            return;
+        }
+        let mut provider = MacAxObservationProvider;
+        let observation = provider.observe().expect("读取真实前台应用 AX 树失败");
+        assert!(!observation.snapshot_id.is_empty());
+        assert_eq!(observation.source, tz_types::tz::action::v1::PerceptionSource::A11y as i32);
+        let Some(element) = observation.elements.first() else {
+            eprintln!("跳过：前台应用没有可定位元素");
+            return;
+        };
+        let snapshot_id = observation.snapshot_id.clone();
+        let element_ref = element.r#ref.clone();
+        let log = EventLog::new();
+        let calls = Arc::new(Mutex::new(Vec::new()));
+        let mut engine = ActionEngine::new(
+            Box::new(ScriptedProvider::new(vec![observation])),
+            Box::new(NullInjector::with_log(log.clone())),
+            Box::new(FakePlatform { clipboard: String::new(), calls }),
+            Box::new(AllowGuard),
+        );
+        let mut request = click_ref(&snapshot_id, &element_ref);
+        request.dry_run = true;
+        let result = engine.act(request);
+        assert_eq!(result.status, ActStatus::Ok as i32, "真实 AX 快照 dry_run 失败: {}", result.message);
+        assert!(log.snapshot().is_empty(), "dry_run 不应注入真实输入");
     }
 }

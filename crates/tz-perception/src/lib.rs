@@ -4,6 +4,11 @@
 //! 平台无障碍树适配器（macOS AXUIElement / Windows UI Automation）在后续任务接入；
 //! 本模块的输入是归一化后的元素种子，便于在无头环境完整测试引用/差分/文本逻辑。
 
+#[cfg(target_os = "macos")]
+pub mod macos_ax;
+#[cfg(target_os = "macos")]
+pub use macos_ax::{is_trusted, observe_focused_application};
+
 use rand::RngCore;
 use std::collections::{HashMap, VecDeque};
 use tz_types::tz::action::v1::{Element, Observation, PerceptionSource};

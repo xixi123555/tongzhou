@@ -2,7 +2,7 @@
 
 - 提交：c38c747（P3-1/P3-3 核心）、64b54ba（P3-7 LLM/Agent）
 - 已完成：
-  - P3-1 语义感知核心：`tz-perception`（ElementSeed→Observation、compact_text 固定格式、SnapshotStore/stale-ref 建议、diff），4 个测试通过。
+  - P3-1 语义感知核心：`tz-perception`（ElementSeed→Observation、compact_text 固定格式、SnapshotStore/stale-ref 建议、diff），4 个测试通过；新增 macOS AXUIElement 原生适配器（真实前台应用观测、权限错误、空组裁剪、secure 状态、坐标归一化）与 `tz-action::MacAxObservationProvider`，对真实 AX 观测做 dry_run 目标解析测试。
   - P3-3 动作引擎核心：`tz-action`（14 种动作、目标解析/STALE_REF、precondition/expect、幂等、dry_run、观测增量、LocalGuard 策略+授权+风险、审计链、InputInjector 注入、ActionPlatform trait），8 个测试通过。
   - P3-4 部分：`tz.gateway.v1.ActionService` 协议、REST+gRPC 网关、proto JSON 转换、Bearer 鉴权与令牌桶限流、OpenAPI；5 个测试通过。
   - P3-5 部分：`services/mcp-server`（stdio + HTTP、observe/act/act_batch/handoff 工具、JSON-RPC、proto JSON、网关 HTTP 后端），4 个测试通过；`tz-agent::McpStdioToolbox`。
@@ -10,7 +10,7 @@
   - P3-7 部分：`tz-llm`（OpenAI 兼容/Ollama/Anthropic、工具调用、SSE 流式，4 个 mock 测试通过）、`tz-agent`（观测-动作-结束循环、最大步数、工具结果回传、MCP 工具箱，4 个测试通过）。
   - P3-8 部分：TZ-Bench 任务集 230 个、运行器（校验、并行执行协议、单轮时限、9.6 指标）、测试站与 Windows 初始夹具/服务脚本；无 VM 池时执行指标 skipped。
 - 未完成：
-  - P3-2 视觉兜底（本地 OCR/控件检测/编号标注）未实现；
+  - P3-2 视觉兜底（本地 OCR/控件检测/编号标注）未实现；P3-1 的 Windows UI Automation / Linux AT-SPI2 适配与 20 界面 B2.1 基准未完成；
   - P3-4 网关闭环：当前网关入口是占位后端，云端→被控端的真实 Act 路由与被控端动作桥接未实现；
   - P3-5 审批工具/资源能力未实现，MCP→真实网关的端到端测试待补；
   - P3-8 真实 VM 池执行器与通过率测量未实现（依赖 B-2）；

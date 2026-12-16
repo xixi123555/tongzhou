@@ -13,3 +13,9 @@ rand.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 tz-types = { path = "../tz-types" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+core-foundation = "=0.10.1"
+core-foundation-sys = "=0.8.7"
+core-graphics = { version = "=0.25.0", features = ["highsierra"] }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSWorkspace", "NSRunningApplication", "libc"] }
