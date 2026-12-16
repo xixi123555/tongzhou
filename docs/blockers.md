@@ -35,6 +35,6 @@
 
 ## B-6 云端服务持久化暂为进程内实现（P1-6、P2-1、P2-2）
 
-- 现象：`identity`、`audit-ledger`、`policy` 服务已完成协议/领域逻辑与测试，但持久化暂用进程内存储；Postgres/Redis 接入与迁移集成测试尚未完成（`deploy/postgres/001_audit_ledger.sql` 已提供只追加表与触发器）。
+- 现象：`identity`、`audit-ledger`、`policy`、`orchestrator` 服务已完成协议/领域逻辑（全部或部分）与测试，但持久化暂用进程内存储；Postgres/Redis 接入与迁移集成测试尚未完成（`deploy/postgres/001_audit_ledger.sql` 已提供只追加表与触发器）。
 - 已处理：业务逻辑与过期/追加/版本规则均有单元与集成测试；协议与存储边界已收拢（见 `docs/adr/0003-identity-in-memory-store.md`）。
 - 建议：在 P2 后续任务（策略下发/审计联调）或 P3 云端接口前接入 sqlx/Redis，并补容器化集成测试；验收指标不受影响，生产部署前必须完成。

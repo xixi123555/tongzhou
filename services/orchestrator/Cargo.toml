@@ -14,5 +14,7 @@ name = "tz-orchestrator"
 path = "src/main.rs"
 
 [dependencies]
+thiserror.workspace = true
 tracing.workspace = true
 tz-telemetry.workspace = true
+tz-types = { path = "../../crates/tz-types" }

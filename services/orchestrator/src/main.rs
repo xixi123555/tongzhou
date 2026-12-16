@@ -11,5 +11,9 @@ fn main() {
         }
         Err(error) => eprintln!("telemetry 初始化失败: {error}"),
     }
-    println!("{service}: 尚未实现");
+    let orchestrator = tz_orchestrator::TaskOrchestrator::default();
+    println!(
+        "{service}: 已加载任务编排状态机（{} 个任务），待接入执行器/通知/持久化",
+        orchestrator.tasks().len()
+    );
 }
