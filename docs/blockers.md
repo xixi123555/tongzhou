@@ -33,9 +33,10 @@
 - 已处理：macOS 路径（ScreenCaptureKit 采集、VideoToolbox/OpenH264 编解码、CGEvent 输入注入、tray 之外的 hostd CLI）已实现并通过单元测试与浏览器 E2E；Windows 采集/输入代码按 cfg 保留并编译检查。
 - 建议：在 P0-6 的 Windows VM 主机上执行 P1 的 Windows 验收；NAT 矩阵、带宽/延迟基准需要先补齐 `bench/network`、`bench/latency` 脚本与多机网络环境。
 
-## B-6 云端服务持久化暂为进程内实现（P1-6、P2-1、P2-2）
+## B-6 云端服务持久化暂为进程内实现（P1-6、P2-1、P2-2、P7-1）
 
 - 现象：`identity`、`audit-ledger`、`policy`、`orchestrator`、`playbook` 服务已完成协议/领域逻辑（全部或部分）与测试，但持久化暂用进程内存储；Postgres/Redis 接入与迁移集成测试尚未完成（`deploy/postgres/001_audit_ledger.sql` 已提供只追加表与触发器）。
+- 进展（P7-1）：已新增 `deploy/postgres/002_playbook.sql` 与 `PostgresPlaybookStore`（pgvector 检索 + CRUD），并在本机 pgvector 容器通过集成测试；但该 Store 尚未接入服务入口/HTTP API，其他服务仍为内存存储。
 - 已处理：业务逻辑与过期/追加/版本规则均有单元与集成测试；协议与存储边界已收拢（见 `docs/adr/0003-identity-in-memory-store.md`）。
 - 建议：在 P2 后续任务（策略下发/审计联调）或 P3 云端接口前接入 sqlx/Redis，并补容器化集成测试；验收指标不受影响，生产部署前必须完成。
 

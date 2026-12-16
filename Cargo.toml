@@ -20,6 +20,7 @@ directories = "6"
 base64 = "0.22"
 ring = "0.17"
 hex = "0.4"
+postgres = { version = "0.19", features = ["with-serde_json-1"] }
 regex = "1"
 zstd = "0.13"
 reqwest = { version = "0.13", default-features = false, features = ["json", "stream", "rustls"] }

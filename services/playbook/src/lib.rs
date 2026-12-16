@@ -139,6 +139,8 @@ pub enum PlaybookError {
     InvalidDraft(&'static str),
     #[error("Playbook 当前状态 {0:?} 不允许该操作")]
     InvalidState(PlaybookStatus),
+    #[error("Playbook 存储失败: {0}")]
+    Storage(String),
 }
 
 #[derive(Debug, Clone)]
@@ -200,7 +202,7 @@ fn cosine(left: &[f32], right: &[f32]) -> f32 {
     left.iter().zip(right.iter()).map(|(a, b)| a * b).sum::<f32>()
 }
 
-fn playbook_text(playbook: &Playbook) -> String {
+pub(crate) fn playbook_text(playbook: &Playbook) -> String {
     format!(
         "{} {} {} {}",
         playbook.name,
@@ -210,7 +212,7 @@ fn playbook_text(playbook: &Playbook) -> String {
     )
 }
 
-fn validate(draft: &PlaybookDraft) -> Result<(), PlaybookError> {
+pub(crate) fn validate(draft: &PlaybookDraft) -> Result<(), PlaybookError> {
     if draft.name.trim().is_empty() {
         return Err(PlaybookError::InvalidDraft("name 不能为空"));
     }
@@ -416,6 +418,7 @@ impl PlaybookStore {
 
 mod diagnosis;
 mod generate;
+mod pg;
 mod repair;
 pub use diagnosis::{
     diagnose_family_problem, playbook_available, summary_is_complete, DiagnosisSummary,
@@ -424,6 +427,7 @@ pub use diagnosis::{
 pub use generate::{
     draft_contains_concrete_refs, generate_playbook_draft, DemoPlaybookInput, RecordedAction,
 };
+pub use pg::PostgresPlaybookStore;
 pub use repair::{RepairOutcome, RepairStatus, StepExecutor};
 
 #[cfg(test)]
