@@ -313,7 +313,14 @@ impl ActionEngine {
             }
         }
         let result = self.act_inner(&request, started);
-        if !request.idempotency_key.is_empty() {
+        // 只缓存真正执行过的动作结果，避免 STALE_REF/等待审批等未执行结果阻塞 SDK 的自动重试与批准后重放。
+        let cacheable = matches!(
+            result.status,
+            status if status == ActStatus::Ok as i32
+                || status == ActStatus::ExpectationFailed as i32
+                || status == ActStatus::Error as i32
+        );
+        if !request.idempotency_key.is_empty() && cacheable {
             self.idempotency.insert(request.idempotency_key.clone(), result.clone());
         }
         result
@@ -1684,5 +1691,23 @@ mod tests {
         let result = engine.act(request);
         assert_eq!(result.status, ActStatus::Ok as i32, "真实 AX 快照 dry_run 失败: {}", result.message);
         assert!(log.snapshot().is_empty(), "dry_run 不应注入真实输入");
+    }
+    #[test]
+    fn stale_ref_is_not_cached_by_idempotency_key() {
+        let observation = observation("确定", None);
+        let snapshot_id = observation.snapshot_id.clone();
+        let log = EventLog::new();
+        let calls = Arc::new(Mutex::new(Vec::new()));
+        let mut engine =
+            engine(vec![observation.clone(), observation], log.clone(), Box::new(AllowGuard), calls);
+        let mut stale_request = click_ref("snap-old", "e1");
+        stale_request.idempotency_key = "retry-key".into();
+        let stale = engine.act(stale_request);
+        assert_eq!(stale.status, ActStatus::StaleRef as i32);
+        let mut retry_request = click_ref(&snapshot_id, "e1");
+        retry_request.idempotency_key = "retry-key".into();
+        let executed = engine.act(retry_request);
+        assert_eq!(executed.status, ActStatus::Ok as i32, "失效引用结果不应占用幂等键");
+        assert!(!log.snapshot().is_empty());
     }
 }

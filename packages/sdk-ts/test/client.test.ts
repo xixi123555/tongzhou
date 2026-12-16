@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ActRequest } from '../src/gen/tz/action/v1/action';
+import { ActRequest, ActStatus, Click, Target } from '../src/gen/tz/action/v1/action';
 import { ObserveRequest } from '../src/gen/tz/action/v1/observation';
 import { GatewayClient, GatewayError } from '../src/client';
 
@@ -143,5 +143,67 @@ describe('GatewayClient', () => {
     }
     expect(events).toHaveLength(1);
     expect(events[0]?.sessionEnded?.sessionId).toBe('s-1');
+  });
+
+  it('自动补齐幂等键并在 STALE_REF 时重观测重试', async () => {
+    const actBodies: Record<string, unknown>[] = [];
+    let actCalls = 0;
+    const client = new GatewayClient({
+      baseUrl: 'http://gateway.local',
+      token: 'token-1',
+      fetchImpl: async (input, init) => {
+        const url = String(input);
+        const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+        if (url.endsWith('/v1/act')) {
+          actCalls += 1;
+          actBodies.push(body);
+          if (actCalls === 1) {
+            return jsonResponse({
+              result: {
+                status: 'ACT_STATUS_STALE_REF',
+                message: '元素引用已失效',
+                suggestions: ['e2'],
+              },
+            });
+          }
+          return jsonResponse({ result: { status: 'ACT_STATUS_OK', message: 'ok' } });
+        }
+        if (url.endsWith('/v1/observe')) {
+          return jsonResponse({
+            observation: { snapshotId: 'snap-2', compactText: '[window w1 "设置" focused]' },
+          });
+        }
+        throw new Error(`未预期路径 ${url}`);
+      },
+    });
+    const request = ActRequest.fromPartial({
+      sessionId: 's-1',
+      action: {
+        click: Click.fromPartial({
+          target: Target.fromPartial({ elementRef: 'e1', snapshotId: 'snap-1' }),
+          button: 'left',
+          count: 1,
+        }),
+      },
+    });
+    const result = await client.act(request);
+    expect(result.status).toBe(ActStatus.ACT_STATUS_OK);
+    expect(actCalls).toBe(2);
+    expect(actBodies).toHaveLength(2);
+    const first = actBodies[0];
+    const second = actBodies[1];
+    expect(typeof first?.idempotencyKey).toBe('string');
+    expect(String(first?.idempotencyKey).length).toBeGreaterThan(0);
+    expect(second?.idempotencyKey).toBe(first?.idempotencyKey);
+    const firstAction = first?.action as {
+      click?: { target?: { snapshotId?: string; elementRef?: string } };
+    };
+    const secondAction = second?.action as {
+      click?: { target?: { snapshotId?: string; elementRef?: string } };
+    };
+    expect(firstAction.click?.target?.snapshotId).toBe('snap-1');
+    expect(firstAction.click?.target?.elementRef).toBe('e1');
+    expect(secondAction.click?.target?.snapshotId).toBe('snap-2');
+    expect(secondAction.click?.target?.elementRef).toBe('e2');
   });
 });

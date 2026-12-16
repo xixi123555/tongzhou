@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from tz.action.v1 import ActRequest, ObserveRequest
+from tz.action.v1 import Action, ActRequest, ActStatus, Click, ObserveRequest, Target
 from tz.event.v1 import SessionEndedEvent, SessionEvent
 from tz.gateway.v1 import ActBatchRequest, RequestHandoffResponse
 from tz_sdk import GatewayClient, GatewayError
@@ -203,3 +203,56 @@ def test_stream_events_parses_sse() -> None:
 def test_handoff_response_model_roundtrip() -> None:
     decoded = RequestHandoffResponse().from_json(json.dumps({"accepted": True}))
     assert decoded.accepted is True
+
+
+def test_act_auto_idempotency_and_stale_ref_retry() -> None:
+    act_bodies: list[dict[str, object]] = []
+    act_calls = 0
+
+    def handler(recorded: RecordedRequest) -> tuple[int, dict[str, str], bytes]:
+        nonlocal act_calls
+        if recorded.path == "/v1/act":
+            act_calls += 1
+            act_bodies.append(json.loads(recorded.body))
+            if act_calls == 1:
+                return json_payload(
+                    {
+                        "result": {
+                            "status": "ACT_STATUS_STALE_REF",
+                            "message": "元素引用已失效",
+                            "suggestions": ["e2"],
+                        }
+                    }
+                )
+            return json_payload({"result": {"status": "ACT_STATUS_OK", "message": "ok"}})
+        if recorded.path == "/v1/observe":
+            return json_payload({"observation": {"snapshotId": "snap-2", "compactText": "x"}})
+        raise AssertionError(f"未知路径 {recorded.path}")
+
+    server, base_url, _ = start_gateway(handler)
+    try:
+        client = GatewayClient(base_url=base_url, token="token-1")
+        request = ActRequest(
+            session_id="s-1",
+            action=Action(
+                click=Click(
+                    target=Target(element_ref="e1", snapshot_id="snap-1"),
+                    button="left",
+                    count=1,
+                )
+            ),
+        )
+        result = client.act(request)
+        assert result.status == ActStatus.OK
+        assert act_calls == 2
+        assert act_bodies[0]["idempotencyKey"]
+        assert act_bodies[1]["idempotencyKey"] == act_bodies[0]["idempotencyKey"]
+        first_action = act_bodies[0]["action"]["click"]["target"]  # type: ignore[index]
+        second_action = act_bodies[1]["action"]["click"]["target"]  # type: ignore[index]
+        assert first_action["snapshotId"] == "snap-1"
+        assert first_action["elementRef"] == "e1"
+        assert second_action["snapshotId"] == "snap-2"
+        assert second_action["elementRef"] == "e2"
+    finally:
+        server.shutdown()
+        server.server_close()

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import time
+import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import Any, TypeVar, cast
@@ -11,7 +13,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
-from tz.action.v1 import ActRequest, ActResult, Observation, ObserveRequest
+from tz.action.v1 import ActRequest, ActResult, ActStatus, Observation, ObserveRequest
 from tz.event.v1 import SessionEvent
 from tz.gateway.v1 import (
     ActBatchRequest,
@@ -95,17 +97,30 @@ class GatewayClient:
             raise ValueError("网关响应缺少 observation")
         return response.observation
 
-    def act(self, request: ActRequest) -> ActResult:
-        """执行单个动作并返回动作结果。"""
-        payload = _canonical_body(ActRequest, request)
+    def _act_payload(self, payload: dict[str, Any]) -> ActResult:
         response: ActResponse = self._post("/v1/act", payload, lambda text: _decode_body(ActResponse, text))
         if response.result is None:
             raise ValueError("网关响应缺少 result")
         return response.result
 
+    def act(self, request: ActRequest) -> ActResult:
+        """执行单个动作；自动补齐幂等键，STALE_REF 时重观测并按 suggestions 重试一次。"""
+        payload = _canonical_body(ActRequest, request)
+        _ensure_idempotency_key(payload)
+        result = self._act_payload(payload)
+        if result.status == ActStatus.STALE_REF and result.suggestions and _has_element_target(payload):
+            observation = self.observe(ObserveRequest(session_id=request.session_id))
+            retry_payload = copy.deepcopy(payload)
+            if _retarget_payload(retry_payload, observation.snapshot_id, result.suggestions[0]):
+                result = self._act_payload(retry_payload)
+        return result
+
     def act_batch(self, request: ActBatchRequest) -> list[ActResult]:
         """批量执行动作并返回动作结果列表。"""
         payload = _canonical_body(ActBatchRequest, request)
+        for item in payload.get("requests", []):
+            if isinstance(item, dict):
+                _ensure_idempotency_key(item)
         response = self._post("/v1/act/batch", payload, lambda text: _decode_body(ActBatchResponse, text))
         return list(response.results)
 
@@ -150,12 +165,52 @@ class GatewayClient:
             raise GatewayError(0, str(error)) from error
 
 
-def _canonical_body(message_cls: type[Any], message: Any) -> object:
-    return to_canonical(message_cls, json.loads(message.to_json()))
+def _canonical_body(message_cls: type[Any], message: Any) -> dict[str, Any]:
+    return cast(dict[str, Any], to_canonical(message_cls, json.loads(message.to_json())))
 
 
 def _decode_body(message_cls: type[Any], text: str) -> Any:
     return message_cls().from_json(json.dumps(to_betterproto(message_cls, json.loads(text))))
+
+
+def _ensure_idempotency_key(payload: dict[str, Any]) -> None:
+    if not payload.get("idempotencyKey"):
+        payload["idempotencyKey"] = f"sdk-{uuid.uuid4()}"
+
+
+def _has_element_target(payload: dict[str, Any]) -> bool:
+    action = payload.get("action")
+    if not isinstance(action, dict):
+        return False
+    for kind in ("click", "typeText", "scroll", "setValue", "invoke"):
+        branch = action.get(kind)
+        if not isinstance(branch, dict):
+            continue
+        target = branch.get("target")
+        if isinstance(target, dict) and target.get("elementRef"):
+            return True
+    return False
+
+
+def _retarget_payload(payload: dict[str, Any], snapshot_id: str, element_ref: str) -> bool:
+    """把 element_ref 目标更新为新快照/建议 ref；返回是否实际修改。"""
+    action = payload.get("action")
+    if not isinstance(action, dict):
+        return False
+    changed = False
+    for kind in ("click", "typeText", "scroll", "setValue", "invoke"):
+        branch = action.get(kind)
+        if not isinstance(branch, dict):
+            continue
+        target = branch.get("target")
+        if not isinstance(target, dict) or not target.get("elementRef"):
+            continue
+        target["snapshotId"] = snapshot_id
+        target["elementRef"] = element_ref
+        target.pop("point", None)
+        target.pop("query", None)
+        changed = True
+    return changed
 
 
 def _parse_retry_after(header: str | None) -> float | None:

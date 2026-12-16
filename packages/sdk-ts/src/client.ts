@@ -1,5 +1,5 @@
 // remoteFuture 网关 REST 客户端：proto JSON 编解码、Bearer 鉴权、指数退避与 429 Retry-After。
-import { ActRequest, type ActResult } from './gen/tz/action/v1/action';
+import { ActRequest, ActStatus, Target, type ActResult, type Action } from './gen/tz/action/v1/action';
 import { ObserveRequest, type Observation } from './gen/tz/action/v1/observation';
 import { SessionEvent } from './gen/tz/event/v1/events';
 import {
@@ -38,6 +38,57 @@ export class GatewayError extends Error {
 
 function defaultSleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function newIdempotencyKey(): string {
+  const cryptoApi = globalThis.crypto;
+  if (cryptoApi?.randomUUID) return `sdk-${cryptoApi.randomUUID()}`;
+  return `sdk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function retargetPoint(
+  target: Target | undefined,
+  snapshotId: string,
+  elementRef: string,
+): Target | undefined {
+  if (!target) return target;
+  return Target.fromPartial({
+    ...target,
+    snapshotId,
+    elementRef,
+    point: undefined,
+    query: undefined,
+  });
+}
+
+function retargetAction(
+  action: Action | undefined,
+  snapshotId: string,
+  elementRef: string,
+): Action | undefined {
+  if (!action) return action;
+  const next: Action = { ...action };
+  if (next.click)
+    next.click = { ...next.click, target: retargetPoint(next.click.target, snapshotId, elementRef) };
+  if (next.typeText)
+    next.typeText = { ...next.typeText, target: retargetPoint(next.typeText.target, snapshotId, elementRef) };
+  if (next.scroll)
+    next.scroll = { ...next.scroll, target: retargetPoint(next.scroll.target, snapshotId, elementRef) };
+  if (next.setValue)
+    next.setValue = { ...next.setValue, target: retargetPoint(next.setValue.target, snapshotId, elementRef) };
+  if (next.invoke)
+    next.invoke = { ...next.invoke, target: retargetPoint(next.invoke.target, snapshotId, elementRef) };
+  return next;
+}
+
+function hasElementRefTarget(action: Action | undefined): boolean {
+  const target =
+    action?.click?.target ??
+    action?.typeText?.target ??
+    action?.scroll?.target ??
+    action?.setValue?.target ??
+    action?.invoke?.target;
+  return Boolean(target?.elementRef);
 }
 
 function parseRetryAfter(header: string | null): number | undefined {
@@ -114,8 +165,7 @@ export class GatewayClient {
     return body.observation;
   }
 
-  /** 执行单个动作（POST /v1/act）。 */
-  async act(request: ActRequest): Promise<ActResult> {
+  private async actOnce(request: ActRequest): Promise<ActResult> {
     const json = ActRequest.toJSON(request);
     const response = await this.send('/v1/act', json);
     const body = ActResponse.fromJSON(await response.json());
@@ -123,9 +173,43 @@ export class GatewayClient {
     return body.result;
   }
 
-  /** 批量执行动作（POST /v1/act/batch）。 */
+  /**
+   * 执行单个动作（POST /v1/act）。
+   *
+   * 自动补齐 idempotency_key（网络重试复用同一请求体）；若返回 STALE_REF 且
+   * suggestions 给出新元素 ref，则自动重新观测并更新 snapshot_id/ref 后重试一次。
+   */
+  async act(request: ActRequest): Promise<ActResult> {
+    const effective = request.idempotencyKey
+      ? request
+      : ActRequest.fromPartial({ ...request, idempotencyKey: newIdempotencyKey() });
+    const first = await this.actOnce(effective);
+    if (
+      first.status !== ActStatus.ACT_STATUS_STALE_REF ||
+      !hasElementRefTarget(effective.action) ||
+      first.suggestions.length === 0
+    ) {
+      return first;
+    }
+    const newRef = first.suggestions[0];
+    if (!newRef) return first;
+    const observation = await this.observe(ObserveRequest.fromPartial({ sessionId: effective.sessionId }));
+    const retryRequest = ActRequest.fromPartial({
+      ...effective,
+      action: retargetAction(effective.action, observation.snapshotId, newRef),
+    });
+    return this.actOnce(retryRequest);
+  }
+
+  /** 批量执行动作（POST /v1/act/batch）；为未带幂等键的子请求自动补齐。 */
   async actBatch(request: ActBatchRequestMessage): Promise<ActResult[]> {
-    const json = ActBatchRequest.toJSON(request);
+    const withKeys = ActBatchRequest.fromPartial({
+      ...request,
+      requests: request.requests.map((item) =>
+        item.idempotencyKey ? item : ActRequest.fromPartial({ ...item, idempotencyKey: newIdempotencyKey() }),
+      ),
+    });
+    const json = ActBatchRequest.toJSON(withKeys);
     const response = await this.send('/v1/act/batch', json);
     const body = ActBatchResponse.fromJSON(await response.json());
     return body.results;
