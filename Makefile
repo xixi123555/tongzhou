@@ -20,7 +20,7 @@ deps:
 	pnpm install --frozen-lockfile
 
 dev:
-	$(COMPOSE) up -d --wait
+	$(COMPOSE) up -d --wait --wait-timeout 120
 
 down:
 	$(COMPOSE) down

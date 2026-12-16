@@ -14,3 +14,5 @@ name = "tz-signaling"
 path = "src/main.rs"
 
 [dependencies]
+tracing.workspace = true
+tz-telemetry.workspace = true

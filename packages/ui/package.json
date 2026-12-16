@@ -7,24 +7,38 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./styles.css": "./src/styles.css",
     "./tokens.json": "./tokens.json"
   },
   "scripts": {
+    "tokens": "node scripts/gen-css.mjs",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "pnpm tokens && storybook build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "build": "tsc --noEmit"
+    "build": "pnpm tokens && tsc --noEmit"
   },
   "peerDependencies": {
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@storybook/addon-a11y": "11.0.6",
+    "@storybook/addon-docs": "11.0.6",
+    "@storybook/react": "11.0.6",
+    "@storybook/react-vite": "11.0.6",
+    "@tailwindcss/vite": "4.3.5",
     "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.1",
     "@types/react": "18.3.12",
     "@types/react-dom": "18.3.1",
+    "@vitejs/plugin-react": "6.3.1",
+    "axe-core": "4.14.1",
     "jsdom": "31.3.0",
     "react": "18.3.1",
     "react-dom": "18.3.1",
+    "storybook": "11.0.6",
+    "tailwindcss": "4.3.5",
     "vitest": "5.1.2"
   }
 }

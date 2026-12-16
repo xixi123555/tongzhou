@@ -5,6 +5,7 @@ target/
 apps/client/src-tauri/gen/
 packages/sdk-ts/src/gen/
 crates/tz-types/src/gen/
+packages/ui/src/tokens.generated.css
 **/__pycache__/
 *.md
 assets/brand/

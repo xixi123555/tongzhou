@@ -1,0 +1,27 @@
+# 客观阻塞记录
+
+记录遇到的环境或客观限制、已尝试方案、建议替代方案。阻塞不应阻止不依赖它的任务继续推进。
+
+## B-1 无法推送到 GitHub 远程（P0 起）
+
+- 现象：工作区初始化时没有 git 远程；`gh auth status` 显示未登录任何 GitHub 主机，未发现可用的 GitHub token 环境变量。
+- 已尝试：`git init -b main` 本地提交正常；`gh auth status` 确认无凭据。
+- 建议：用户提供远程仓库地址或在本机完成 `gh auth login` 后执行 `git remote add origin <url> && git push -u origin main`。当前所有任务均已本地提交，未推送。
+
+## B-2 本机没有 Windows 11 虚拟机/镜像用于 P0-6
+
+- 现象：开发机为 Apple Silicon macOS 26.6，未安装 Packer/UTM/Parallels/QEMU 可用 Windows 11 镜像，也无 Windows ISO 授权文件；无法在本机实际构建 Windows 11 测试镜像并做"重置 ≤30s、并发 ≥8 台"的验收。
+- 已尝试：检查本机虚拟化工具与镜像（无 Packer、无 Windows ISO）。本机可用 Rust `x86_64-pc-windows-gnu` target 做交叉编译检查，不能替代 VM 实测。
+- 建议：在具备 KVM/libvirt 的 Linux 主机或 Windows Hyper-V 主机上准备 Windows 11 ISO、virtio 驱动与 Packer；仓库已提供 `bench/vm/windows11.pkr.hcl`、`bench/vm/reset.sh` 与 `bench/vm/start-pool.sh` 供落地验证。该阻塞不影响 P1 的 macOS 验证路径（见 ADR-0002）。
+
+## B-3 Docker Hub 直连不可用（本地 P0-3/P0-5 验证环境）
+
+- 现象：`docker pull nats:2.10-alpine` 直连超时；但本机 Docker 守护进程可用，镜像源 `docker.1ms.run` / `docker.m.daocloud.io` 可用。
+- 已处理：从镜像源拉取镜像后 `docker tag` 为官方镜像名，`docker-compose.dev.yml` 仍引用官方镜像名，正常环境无需改动。
+- 影响：仅影响本机首次拉取；不影响交付物。
+
+## B-4 CI 三平台矩阵无法在本地验证
+
+- 现象：`.github/workflows/ci.yml` 需要推送到 GitHub 后由 GitHub Actions 在 ubuntu/macos/windows 三平台运行；当前无远程仓库（见 B-1），本机无法代替 windows-latest/ubuntu-latest 运行。
+- 已处理：本机 macOS 上完整执行了 `make lint`、`make test`、`make proto`、`buf lint`、`buf breaking`、Storybook 构建、Python SDK 检查，均通过；Windows 交叉目标 `x86_64-pc-windows-gnu` 已安装，可作为后续编译检查。
+- 建议：仓库推送到 GitHub 后确认 CI 矩阵变绿；Windows 侧由 CI 或 P0-6 VM 主机补齐。

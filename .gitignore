@@ -21,6 +21,7 @@ __pycache__/
 .env
 .env.local
 apps/client/src-tauri/gen/
+storybook-static/
 reports/raw/
 bench/**/out/
 

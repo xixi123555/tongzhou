@@ -17,7 +17,7 @@ export default tseslint.config(
       'packages/sdk-ts/src/gen/**',
       'packages/sdk-py/**',
       'bench/**/out/**',
-      'storybook-static/**',
+      '**/storybook-static/**',
       '**/*.d.ts',
     ],
   },

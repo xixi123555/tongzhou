@@ -1,5 +1,15 @@
-//! tz-orchestrator 可执行程序入口（P0 骨架，业务逻辑按阶段实现）。
+//! tz-orchestrator 可执行程序入口（P0 骨架：接入统一可观测性，业务逻辑按阶段实现）。
 
 fn main() {
-    println!("{}: 尚未实现", tz_orchestrator::SERVICE_NAME);
+    let service = tz_orchestrator::SERVICE_NAME;
+    match tz_telemetry::init_telemetry(service) {
+        Ok(guard) => {
+            tracing::info!(service, "服务入口启动（P0 骨架）");
+            if let Err(error) = guard.shutdown() {
+                eprintln!("telemetry 关闭失败: {error}");
+            }
+        }
+        Err(error) => eprintln!("telemetry 初始化失败: {error}"),
+    }
+    println!("{service}: 尚未实现");
 }

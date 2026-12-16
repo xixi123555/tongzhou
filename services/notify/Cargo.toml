@@ -14,3 +14,5 @@ name = "tz-notify"
 path = "src/main.rs"
 
 [dependencies]
+tracing.workspace = true
+tz-telemetry.workspace = true
