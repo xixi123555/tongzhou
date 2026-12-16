@@ -4,7 +4,8 @@ import { ApprovalInboxPage } from './ApprovalInboxPage';
 
 describe('ApprovalInboxPage', () => {
   it('loads approvals and sends a reject decision', async () => {
-    const fetchMock = vi.fn(async (url: string) => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      void init;
       if (url.endsWith('/v1/approvals')) {
         return new Response(
           JSON.stringify({
@@ -38,7 +39,8 @@ describe('ApprovalInboxPage', () => {
         String(url).endsWith('/v1/approvals/ap-1/resolve'),
       );
       expect(calls.length).toBeGreaterThan(0);
-      const body = JSON.parse(String(calls[0][1]?.body));
+      const firstCall = calls[0]!;
+      const body = JSON.parse(String(firstCall[1]?.body));
       expect(body).toMatchObject({
         approvalId: 'ap-1',
         decision: 'APPROVAL_DECISION_DENY',
