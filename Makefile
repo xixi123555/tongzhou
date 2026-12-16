@@ -1,0 +1,49 @@
+SHELL := /bin/bash
+.DEFAULT_GOAL := help
+
+COMPOSE := docker compose -f deploy/docker-compose.dev.yml
+
+.PHONY: help deps dev down health lint test bench acceptance proto
+
+help:
+	@echo "remoteFuture 开发命令："
+	@echo "  make dev        启动本地依赖（Postgres/Redis/NATS/MinIO/coturn/可观测性）并做健康检查"
+	@echo "  make down       停止本地依赖"
+	@echo "  make health     检查本地依赖健康状态"
+	@echo "  make lint       Rust fmt/clippy + 前端 eslint/typecheck"
+	@echo "  make test       Rust 与前端单元测试"
+	@echo "  make proto      生成并校验协议代码"
+	@echo "  make bench      运行 bench/ 下的量化指标脚本"
+	@echo "  make acceptance 汇总指标生成 reports/acceptance.md"
+
+deps:
+	pnpm install --frozen-lockfile
+
+dev:
+	$(COMPOSE) up -d --wait
+
+down:
+	$(COMPOSE) down
+
+health:
+	node scripts/health.mjs
+
+lint:
+	cargo fmt --all -- --check
+	cargo clippy --workspace --all-targets -- -D warnings
+	pnpm lint
+	pnpm typecheck
+
+test:
+	cargo test --workspace
+	pnpm test
+
+proto:
+	buf lint
+	buf generate
+
+bench:
+	node bench/run.mjs
+
+acceptance:
+	node scripts/acceptance.mjs

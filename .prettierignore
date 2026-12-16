@@ -1,0 +1,12 @@
+pnpm-lock.yaml
+dist/
+node_modules/
+target/
+apps/client/src-tauri/gen/
+packages/sdk-ts/src/gen/
+crates/tz-types/src/gen/
+**/__pycache__/
+*.md
+assets/brand/
+docs/adr/
+proto/

@@ -1,0 +1,16 @@
+[package]
+name = "tz-signaling"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "tz_signaling"
+path = "src/lib.rs"
+
+[[bin]]
+name = "tz-signaling"
+path = "src/main.rs"
+
+[dependencies]

@@ -1,0 +1,6 @@
+packages:
+  - apps/*
+  - packages/ui
+  - packages/sdk-ts
+allowBuilds:
+  esbuild: true

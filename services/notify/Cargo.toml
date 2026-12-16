@@ -1,0 +1,16 @@
+[package]
+name = "tz-notify"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "tz_notify"
+path = "src/lib.rs"
+
+[[bin]]
+name = "tz-notify"
+path = "src/main.rs"
+
+[dependencies]
