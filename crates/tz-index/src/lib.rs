@@ -8,6 +8,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::Path;
 
+mod extract;
+pub use extract::extract_document_text;
+
 /// 向量维度。
 pub const EMBEDDING_DIM: usize = 256;
 
@@ -107,6 +110,8 @@ fn scan_dir_recursive(
         }
         let body_text = if TEXT_EXTENSIONS.contains(&extension.as_str()) {
             read_text_limited(&path).unwrap_or_default()
+        } else if matches!(extension.as_str(), "docx" | "pptx" | "xlsx") {
+            extract_document_text(&path, &extension)
         } else {
             String::new()
         };
@@ -535,6 +540,37 @@ mod tests {
         }
         let exported = serde_json::to_string(&local.export_records()).expect("序列化失败");
         assert!(!exported.contains("王总"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn scan_reads_office_document_body() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0);
+        let root = std::env::temp_dir().join(format!("tz-docx-scan-{}-{stamp}", std::process::id()));
+        std::fs::create_dir_all(&root).expect("创建目录失败");
+        let path = root.join("report.docx");
+        {
+            use std::io::Write;
+            let file = std::fs::File::create(&path).expect("创建 docx 失败");
+            let mut writer = zip::ZipWriter::new(file);
+            writer
+                .start_file::<_, ()>("word/document.xml", zip::write::SimpleFileOptions::default())
+                .expect("写入 zip 条目失败");
+            writer
+                .write_all(
+                    "<?xml version=\"1.0\"?><w:document xmlns:w=\"x\"><w:body><w:p><w:r><w:t>季度汇报</w:t></w:r></w:p></w:body></w:document>"
+                        .as_bytes(),
+                )
+                .expect("写入 xml 失败");
+            writer.finish().expect("完成 docx 失败");
+        }
+        let documents = scan_directory(&root, 10).expect("扫描失败");
+        assert_eq!(documents.len(), 1);
+        assert!(documents[0].body_text.contains("季度汇报"));
+        assert_eq!(documents[0].metadata.extension, "docx");
         let _ = std::fs::remove_dir_all(&root);
     }
 
