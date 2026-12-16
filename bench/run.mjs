@@ -151,6 +151,11 @@ const suites = [
     args: [path.join(root, 'bench', 'summary', 'run.mjs')],
   },
   {
+    name: '重排视图',
+    command: process.execPath,
+    args: [path.join(root, 'bench', 'reflow', 'run.mjs')],
+  },
+  {
     name: 'TZ-Bench 校验',
     command: process.execPath,
     args: [path.join(root, 'bench', 'tz-bench', 'run.mjs'), '--validate-only'],
