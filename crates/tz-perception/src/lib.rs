@@ -7,7 +7,9 @@
 #[cfg(target_os = "macos")]
 pub mod macos_ax;
 #[cfg(target_os = "macos")]
-pub use macos_ax::{is_trusted, observe_focused_application};
+pub use macos_ax::{
+    invoke_matching, is_trusted, locate_element, observe_focused_application, set_value_matching,
+};
 #[cfg(target_os = "macos")]
 pub mod macos_vision;
 #[cfg(target_os = "macos")]

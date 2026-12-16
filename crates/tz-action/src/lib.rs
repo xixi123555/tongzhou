@@ -66,7 +66,100 @@ pub trait ActionPlatform: Send {
     fn invoke(&mut self, element: &Element) -> anyhow::Result<()>;
 }
 
-/// 默认平台实现：命令行/启动应用/文件复制可用；无障碍赋值、剪贴板与窗口聚焦待平台适配。
+#[cfg(target_os = "macos")]
+fn clipboard_set_impl(text: &str) -> anyhow::Result<()> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let mut child = Command::new("pbcopy")
+        .stdin(Stdio::piped())
+        .spawn()
+        .map_err(|error| anyhow::anyhow!("启动 pbcopy 失败: {error}"))?;
+    child
+        .stdin
+        .as_mut()
+        .ok_or_else(|| anyhow::anyhow!("pbcopy stdin 不可用"))?
+        .write_all(text.as_bytes())
+        .map_err(|error| anyhow::anyhow!("写入剪贴板失败: {error}"))?;
+    let status = child.wait().map_err(|error| anyhow::anyhow!("等待 pbcopy 失败: {error}"))?;
+    if !status.success() {
+        anyhow::bail!("pbcopy 以非零状态退出: {status}");
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn clipboard_get_impl() -> anyhow::Result<String> {
+    let output = std::process::Command::new("pbpaste")
+        .output()
+        .map_err(|error| anyhow::anyhow!("启动 pbpaste 失败: {error}"))?;
+    if !output.status.success() {
+        anyhow::bail!("pbpaste 以非零状态退出: {}", output.status);
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+#[cfg(target_os = "windows")]
+fn clipboard_set_impl(text: &str) -> anyhow::Result<()> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let mut child = Command::new("cmd")
+        .args(["/C", "clip"])
+        .stdin(Stdio::piped())
+        .spawn()
+        .map_err(|error| anyhow::anyhow!("启动 clip 失败: {error}"))?;
+    child
+        .stdin
+        .as_mut()
+        .ok_or_else(|| anyhow::anyhow!("clip stdin 不可用"))?
+        .write_all(text.as_bytes())
+        .map_err(|error| anyhow::anyhow!("写入剪贴板失败: {error}"))?;
+    let status = child.wait().map_err(|error| anyhow::anyhow!("等待 clip 失败: {error}"))?;
+    if !status.success() {
+        anyhow::bail!("clip 以非零状态退出: {status}");
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "windows")]
+fn clipboard_get_impl() -> anyhow::Result<String> {
+    let output = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-Command", "Get-Clipboard -Raw"])
+        .output()
+        .map_err(|error| anyhow::anyhow!("启动 PowerShell 读取剪贴板失败: {error}"))?;
+    if !output.status.success() {
+        anyhow::bail!("读取 Windows 剪贴板失败: {}", output.status);
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).trim_end_matches(['\r', '\n']).to_owned())
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn clipboard_set_impl(_text: &str) -> anyhow::Result<()> {
+    anyhow::bail!("当前平台剪贴板写入尚未实现")
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn clipboard_get_impl() -> anyhow::Result<String> {
+    anyhow::bail!("当前平台剪贴板读取尚未实现")
+}
+
+#[cfg(target_os = "macos")]
+fn launch_app_impl(app_id: &str, args: &[String]) -> anyhow::Result<bool> {
+    let mut command = std::process::Command::new("open");
+    command.arg("-a").arg(app_id);
+    if !args.is_empty() {
+        command.arg("--args").args(args);
+    }
+    command.spawn().map(|_| true).map_err(|error| anyhow::anyhow!("启动应用失败: {error}"))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn launch_app_impl(app_id: &str, args: &[String]) -> anyhow::Result<bool> {
+    let mut command = std::process::Command::new(app_id);
+    command.args(args);
+    command.spawn().map(|_| true).map_err(|error| anyhow::anyhow!("启动应用失败: {error}"))
+}
+
+/// 默认平台实现：命令行/启动应用/文件复制/剪贴板/AX 定位-调用-设值可用；窗口聚焦待平台适配。
 #[derive(Default)]
 pub struct SystemPlatformOps;
 
@@ -76,9 +169,7 @@ impl ActionPlatform for SystemPlatformOps {
     }
 
     fn launch_app(&mut self, app_id: &str, args: &[String]) -> anyhow::Result<bool> {
-        let mut command = std::process::Command::new(app_id);
-        command.args(args);
-        command.spawn().map(|_| true).map_err(|error| anyhow::anyhow!("启动应用失败: {error}"))
+        launch_app_impl(app_id, args)
     }
 
     fn run_command(&mut self, argv: &[String], cwd: &str, _timeout_ms: u32) -> anyhow::Result<String> {
@@ -96,12 +187,12 @@ impl ActionPlatform for SystemPlatformOps {
         Ok(stdout)
     }
 
-    fn clipboard_set(&mut self, _text: &str) -> anyhow::Result<()> {
-        anyhow::bail!("当前平台剪贴板写入尚未实现")
+    fn clipboard_set(&mut self, text: &str) -> anyhow::Result<()> {
+        clipboard_set_impl(text)
     }
 
     fn clipboard_get(&mut self) -> anyhow::Result<String> {
-        anyhow::bail!("当前平台剪贴板读取尚未实现")
+        clipboard_get_impl()
     }
 
     fn file_transfer(
@@ -117,12 +208,38 @@ impl ActionPlatform for SystemPlatformOps {
         Ok(bytes)
     }
 
-    fn set_value(&mut self, _element: &Element, _value: &str) -> anyhow::Result<()> {
-        anyhow::bail!("无障碍设值尚未实现")
+    fn set_value(&mut self, element: &Element, value: &str) -> anyhow::Result<()> {
+        #[cfg(target_os = "macos")]
+        {
+            let found = tz_perception::set_value_matching(element, value)
+                .map_err(|error| anyhow::anyhow!("AX 设值失败: {error}"))?;
+            if found {
+                return Ok(());
+            }
+            anyhow::bail!("在前台应用中未找到匹配的可设值控件");
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = (element, value);
+            anyhow::bail!("无障碍设值尚未实现（当前平台）");
+        }
     }
 
-    fn invoke(&mut self, _element: &Element) -> anyhow::Result<()> {
-        anyhow::bail!("无障碍控件调用尚未实现")
+    fn invoke(&mut self, element: &Element) -> anyhow::Result<()> {
+        #[cfg(target_os = "macos")]
+        {
+            let found = tz_perception::invoke_matching(element)
+                .map_err(|error| anyhow::anyhow!("AX 调用失败: {error}"))?;
+            if found {
+                return Ok(());
+            }
+            anyhow::bail!("在前台应用中未找到匹配的可调用控件");
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = element;
+            anyhow::bail!("无障碍控件调用尚未实现（当前平台）");
+        }
     }
 }
 
@@ -1769,5 +1886,23 @@ mod tests {
             result.message
         );
         assert!(!log.snapshot().is_empty());
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod platform_ops_tests {
+    use super::*;
+
+    #[test]
+    fn system_clipboard_roundtrip_and_restore() {
+        let mut ops = SystemPlatformOps;
+        let previous = ops.clipboard_get().unwrap_or_default();
+        let marker = format!("remoteFuture-clipboard-{}", std::process::id());
+        ops.clipboard_set(&marker).expect("写入剪贴板失败");
+        let read_back = ops.clipboard_get().expect("读取剪贴板失败");
+        // 还原用户原有剪贴板内容，避免测试影响环境。
+        let _ = ops.clipboard_set(&previous);
+        assert_eq!(read_back, marker);
+        assert_eq!(ops.clipboard_get().unwrap_or_default(), previous);
     }
 }

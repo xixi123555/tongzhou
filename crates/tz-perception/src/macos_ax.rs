@@ -52,6 +52,8 @@ extern "C" {
     fn AXUIElementGetPid(element: CFTypeRef, pid: *mut i32) -> AxError;
     fn AXUIElementSetMessagingTimeout(element: CFTypeRef, timeout_seconds: f32) -> AxError;
     fn AXValueGetValue(value: CFTypeRef, value_type: u32, value_ptr: *mut c_void) -> u8;
+    fn AXUIElementPerformAction(element: CFTypeRef, action: CFStringRef) -> AxError;
+    fn AXUIElementSetAttributeValue(element: CFTypeRef, attribute: CFStringRef, value: CFTypeRef) -> AxError;
 }
 
 #[link(name = "System", kind = "dylib")]
@@ -303,25 +305,14 @@ fn main_display() -> (Display, core_graphics::geometry::CGRect) {
     )
 }
 
-/// 读取当前前台应用的无障碍树并生成 Observation。
-///
-/// `max_elements` 为 0 时默认保留 300 个元素；无辅助功能权限时返回
-/// [`PerceptionError::PermissionDenied`]，不会静默返回空树。
-pub fn observe_focused_application(max_elements: usize) -> Result<Observation, PerceptionError> {
-    if !is_trusted() {
-        return Err(PerceptionError::PermissionDenied);
-    }
-    let limit = if max_elements == 0 { 300 } else { max_elements.min(1000) };
-    let (display, display_bounds) = main_display();
-    // SAFETY: 返回系统级 AX 元素，使用后释放。
+/// 获取当前前台应用的 AX 元素（带回退与消息超时）。
+fn focused_application() -> Result<CfOwned, PerceptionError> {
+    // SAFETY: 返回系统级 AX 元素，使用后释放；以下调用均传入有效 AX 元素。
     let system_wide = CfOwned::from_copy(unsafe { AXUIElementCreateSystemWide() })
         .ok_or_else(|| PerceptionError::Platform("创建 AX 系统元素失败".into()))?;
-    // 给 AX 调用设置超时，避免某个应用无响应时拖住感知线程。
-    // SAFETY: system_wide 为有效 AXUIElement。
     unsafe {
         AXUIElementSetMessagingTimeout(system_wide.0, 1.0);
     }
-    // 系统级 AXFocusedApplication 在部分 macOS 版本上返回 cannot_complete，退回 NSWorkspace 获取前台 PID。
     let app = match copy_attribute(system_wide.0, "AXFocusedApplication") {
         Some(app) => app,
         None => {
@@ -336,11 +327,24 @@ pub fn observe_focused_application(max_elements: usize) -> Result<Observation, P
                 .ok_or_else(|| PerceptionError::Platform("无法创建前台应用的 AX 元素".into()))?
         }
     };
-    // 给前台应用元素设置消息超时，避免无响应应用拖住感知。
     // SAFETY: app 为有效 AXUIElement。
     unsafe {
         AXUIElementSetMessagingTimeout(app.0, 1.0);
     }
+    Ok(app)
+}
+
+/// 读取当前前台应用的无障碍树并生成 Observation。
+///
+/// `max_elements` 为 0 时默认保留 300 个元素；无辅助功能权限时返回
+/// [`PerceptionError::PermissionDenied`]，不会静默返回空树。
+pub fn observe_focused_application(max_elements: usize) -> Result<Observation, PerceptionError> {
+    if !is_trusted() {
+        return Err(PerceptionError::PermissionDenied);
+    }
+    let limit = if max_elements == 0 { 300 } else { max_elements.min(1000) };
+    let (display, display_bounds) = main_display();
+    let app = focused_application()?;
     let mut pid = 0i32;
     // SAFETY: app 为有效 AXUIElement，pid 为有效输出指针。
     if unsafe { AXUIElementGetPid(app.0, &mut pid) } != AX_ERROR_SUCCESS {
@@ -432,6 +436,131 @@ pub fn observe_focused_application(max_elements: usize) -> Result<Observation, P
     Ok(observation)
 }
 
+fn element_display_name(role: &str, title: String, description: String, value: String) -> String {
+    if !title.is_empty() {
+        title
+    } else if !description.is_empty() {
+        description
+    } else if !value.is_empty() && matches!(role, "AXStaticText" | "AXTextField" | "AXComboBox") {
+        value
+    } else {
+        String::new()
+    }
+}
+
+fn rect_matches_normalized(left: &Option<Rect>, right: &Rect) -> bool {
+    let Some(left) = left else { return false };
+    (left.x - right.x).abs() <= 0.003
+        && (left.y - right.y).abs() <= 0.003
+        && (left.width - right.width).abs() <= 0.003
+        && (left.height - right.height).abs() <= 0.003
+}
+
+struct ElementLocator<'a> {
+    target: &'a tz_types::tz::action::v1::Element,
+    display_bounds: &'a core_graphics::geometry::CGRect,
+    visited: usize,
+    max_visited: usize,
+}
+
+impl ElementLocator<'_> {
+    fn matches(&self, element: CFTypeRef) -> bool {
+        let role = attribute_string(element, "AXRole").unwrap_or_default();
+        if role != self.target.role {
+            return false;
+        }
+        let Some(position) = attribute_point(element, "AXPosition") else { return false };
+        let Some(size) = attribute_size(element, "AXSize") else { return false };
+        let (bounds, _) = normalized_rect(position, size, self.display_bounds, false);
+        if !rect_matches_normalized(&self.target.bounds, &bounds) {
+            return false;
+        }
+        let title = attribute_string(element, "AXTitle").unwrap_or_default();
+        let description = attribute_string(element, "AXDescription").unwrap_or_default();
+        let value = attribute_string(element, "AXValue").unwrap_or_default();
+        let name = truncate(&element_display_name(&role, title, description, value), 160);
+        self.target.name.is_empty() || name == self.target.name
+    }
+
+    fn find(&mut self, element: CFTypeRef, depth: usize) -> Option<CfOwned> {
+        if depth > MAX_DEPTH || self.visited >= self.max_visited {
+            return None;
+        }
+        self.visited += 1;
+        if self.matches(element) {
+            // SAFETY: 以 +1 引用保留匹配到的 AX 元素，调用方用完后释放。
+            return CfOwned::from_copy(unsafe { core_foundation_sys::base::CFRetain(element) });
+        }
+        let children = copy_attribute(element, "AXChildren")?;
+        let mut found = None;
+        with_array_items(children.0, |child| {
+            if found.is_none() {
+                found = self.find(child, depth + 1);
+            }
+        });
+        found
+    }
+}
+
+fn find_matching_ax_element(
+    target: &tz_types::tz::action::v1::Element,
+) -> Result<Option<CfOwned>, PerceptionError> {
+    if !is_trusted() {
+        return Err(PerceptionError::PermissionDenied);
+    }
+    let (_, display_bounds) = main_display();
+    let app = focused_application()?;
+    let Some(window_list) = copy_attribute(app.0, "AXWindows") else { return Ok(None) };
+    let mut found = None;
+    with_array_items(window_list.0, |window| {
+        if found.is_some() || attribute_bool(window, "AXMinimized").unwrap_or(false) {
+            return;
+        }
+        let Some(children) = copy_attribute(window, "AXChildren") else { return };
+        let mut locator =
+            ElementLocator { target, display_bounds: &display_bounds, visited: 0, max_visited: 3000 };
+        with_array_items(children.0, |child| {
+            if found.is_none() {
+                found = locator.find(child, 0);
+            }
+        });
+    });
+    Ok(found)
+}
+
+/// 按 role/name/归一化边界在前台应用 AX 树中定位元素（不执行任何动作）。
+pub fn locate_element(element: &tz_types::tz::action::v1::Element) -> Result<bool, PerceptionError> {
+    Ok(find_matching_ax_element(element)?.is_some())
+}
+
+/// 对前台应用中的匹配元素执行 AXPress；未找到返回 false。
+pub fn invoke_matching(element: &tz_types::tz::action::v1::Element) -> Result<bool, PerceptionError> {
+    let Some(found) = find_matching_ax_element(element)? else { return Ok(false) };
+    // SAFETY: found 为有效 AXUIElement；AXPress 为系统动作。
+    unsafe { AXUIElementSetMessagingTimeout(found.0, 1.0) };
+    let action = CFString::from_static_string("AXPress");
+    // SAFETY: action 为静态 CFString，found 为有效 AX 元素。
+    let code = unsafe { AXUIElementPerformAction(found.0, action.as_concrete_TypeRef()) };
+    Ok(code == AX_ERROR_SUCCESS)
+}
+
+/// 对前台应用中的匹配元素写入 AXValue；未找到返回 false。
+pub fn set_value_matching(
+    element: &tz_types::tz::action::v1::Element,
+    value: &str,
+) -> Result<bool, PerceptionError> {
+    let Some(found) = find_matching_ax_element(element)? else { return Ok(false) };
+    // SAFETY: found 为有效 AXUIElement；AXValue 为字符串属性。
+    unsafe { AXUIElementSetMessagingTimeout(found.0, 1.0) };
+    let attribute = CFString::from_static_string("AXValue");
+    let new_value = CFString::new(value);
+    // SAFETY: attribute 为静态 CFString；new_value 为有效 CFString 引用。
+    let code = unsafe {
+        AXUIElementSetAttributeValue(found.0, attribute.as_concrete_TypeRef(), new_value.as_CFTypeRef())
+    };
+    Ok(code == AX_ERROR_SUCCESS)
+}
+
 /// 便于测试/工具观察用的未知元素变体：仅暴露权限与错误类型。
 pub fn trust_hint() -> &'static str {
     if is_trusted() {
@@ -486,6 +615,21 @@ mod tests {
     fn truncation_is_unicode_safe() {
         assert_eq!(truncate("短文本", 10), "短文本");
         assert_eq!(truncate("你好世界", 2), "你好…");
+    }
+
+    #[test]
+    fn locates_observed_frontmost_element_without_side_effect() {
+        if !is_trusted() {
+            eprintln!("跳过：当前进程没有辅助功能权限（{}）", trust_hint());
+            return;
+        }
+        let observation = observe_focused_application(60).expect("读取前台应用 AX 树失败");
+        let Some(element) = observation.elements.iter().find(|element| element.bounds.is_some()) else {
+            eprintln!("跳过：前台应用无带边界元素");
+            return;
+        };
+        let located = locate_element(element).expect("AX 元素定位失败");
+        assert!(located, "应能按 role/name/归一化边界定位已观测元素: {element:?}");
     }
 
     #[test]
