@@ -49,5 +49,12 @@
   "errors.media": "Could not establish the screen connection. Check your network and permissions.",
   "errors.rejected": "The other side declined the connection.",
   "errors.internal": "Connection failed. Try again later.",
-  "session.toolbar": "Session toolbar"
+  "session.toolbar": "Session toolbar",
+  "home.localDeviceTitle": "This computer",
+  "home.hostOnline": "Online",
+  "home.hostOffline": "Offline",
+  "home.allowIncoming": "Allow remote assistance",
+  "home.activeSession": "Controlled by {name}",
+  "home.grantScreenRecording": "Allow screen recording",
+  "home.grantAccessibility": "Allow accessibility"
 }

@@ -49,5 +49,12 @@
   "errors.media": "无法建立画面连接，请检查网络或设备权限后重试",
   "errors.rejected": "对方拒绝了本次连接",
   "errors.internal": "连接失败，请稍后重试",
-  "session.toolbar": "会话工具栏"
+  "session.toolbar": "会话工具栏",
+  "home.localDeviceTitle": "本机设备",
+  "home.hostOnline": "已上线",
+  "home.hostOffline": "未连接",
+  "home.allowIncoming": "允许他人远程协助",
+  "home.activeSession": "正在被 {name} 控制",
+  "home.grantScreenRecording": "授权屏幕录制",
+  "home.grantAccessibility": "授权辅助功能"
 }

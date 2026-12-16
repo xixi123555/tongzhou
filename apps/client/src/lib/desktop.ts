@@ -1,0 +1,51 @@
+// 桌面端（Tauri）桥接：本机设备卡片使用这些命令；Web 环境永远不调用。
+import { invoke } from '@tauri-apps/api/core';
+
+export interface DesktopHostSnapshot {
+  deviceId: string;
+  hostName: string;
+  accessCode: string;
+  signalUrl: string;
+  signalConnected: boolean;
+  signalError: string | null;
+  allowIncoming: boolean;
+  quality: string;
+  forceSoftware: boolean;
+  activeSession: { sessionId: string; controllerName: string; startedTsMs: number } | null;
+}
+
+export interface DesktopPermissionStatus {
+  platform: string;
+  screenRecording: boolean;
+  accessibility: boolean;
+}
+
+export type PermissionKind = 'screenRecording' | 'accessibility';
+
+export function isDesktop(): boolean {
+  return typeof window !== 'undefined' && ('__TAURI_INTERNALS__' in window || '__TAURI__' in window);
+}
+
+export async function getHostSnapshot(): Promise<DesktopHostSnapshot> {
+  return invoke<DesktopHostSnapshot>('get_host_snapshot');
+}
+
+export async function setAllowIncoming(value: boolean): Promise<void> {
+  await invoke('set_allow_incoming', { value });
+}
+
+export async function disconnectActive(): Promise<void> {
+  await invoke('disconnect_active');
+}
+
+export async function getPermissionStatus(): Promise<DesktopPermissionStatus> {
+  return invoke<DesktopPermissionStatus>('permission_status');
+}
+
+export async function requestPermission(kind: PermissionKind): Promise<void> {
+  await invoke('request_permission', { kind });
+}
+
+export async function openPermissionSettings(kind: PermissionKind): Promise<void> {
+  await invoke('open_permission_settings', { kind });
+}

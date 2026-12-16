@@ -4,6 +4,7 @@
 
 use crate::signaling;
 use anyhow::{Context, Result};
+use serde::Serialize;
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Instant;
 use tokio::runtime::Handle;
@@ -27,14 +28,16 @@ pub struct HostOptions {
     pub synthetic: bool,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ActiveSessionSnapshot {
     pub session_id: String,
     pub controller_name: String,
     pub started_ts_ms: i64,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct HostSnapshot {
     pub device_id: String,
     pub host_name: String,
@@ -43,9 +46,23 @@ pub struct HostSnapshot {
     pub signal_connected: bool,
     pub signal_error: Option<String>,
     pub allow_incoming: bool,
+    #[serde(serialize_with = "serialize_quality")]
     pub quality: QualityPreset,
     pub force_software: bool,
     pub active_session: Option<ActiveSessionSnapshot>,
+}
+
+fn serialize_quality<S: serde::Serializer>(
+    quality: &QualityPreset,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    let value = match quality {
+        QualityPreset::Smooth => "smooth",
+        QualityPreset::Hd => "hd",
+        QualityPreset::Original => "original",
+        QualityPreset::Auto | QualityPreset::Unspecified => "auto",
+    };
+    serializer.serialize_str(value)
 }
 
 /// 供 UI 订阅的状态变化事件。

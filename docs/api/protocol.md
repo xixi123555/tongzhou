@@ -14,6 +14,7 @@
 | `tz.task.v1` | `proto/tz/task/v1/task.proto` | 异步任务与状态机 |
 | `tz.input.v1` | `proto/tz/input/v1/input.proto` | 104 键 KeyCode、鼠标/键盘/文本/滚轮输入事件（归一化坐标） |
 | `tz.transport.v1` | `proto/tz/transport/v1/signaling.proto`、`data.proto` | WebSocket 信令（登记、连接请求、Offer/Answer、ICE、TURN 配置）、DataChannel 信封（输入、画质、关键帧、剪贴板、Ping/Pong、统计） |
+| `tz.identity.v1` | `proto/tz/identity/v1/identity.proto` | gRPC 账号与设备服务：邮箱注册/登录、扫码登录、设备绑定、设备码刷新、临时访问码、心跳在线状态、设备令牌校验 |
 
 事件流独立为 `tz.event.v1`：betterproto 的 Python 插件对同一 proto 包输出单个 `__init__.py`，若把 `events.proto` 放在 `tz.session.v1` 会覆盖会话消息。字段语义与实施方案 6.8 一致。
 

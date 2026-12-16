@@ -1,0 +1,31 @@
+[package]
+name = "remotefuture-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "remotefuture_desktop_lib"
+path = "src/lib.rs"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "remotefuture-desktop"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tauri.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tz-capture = { path = "../../../crates/tz-capture" }
+tz-host = { path = "../../../crates/tz-host" }
+tz-input = { path = "../../../crates/tz-input" }
+tz-telemetry.workspace = true
+tz-types = { path = "../../../crates/tz-types" }

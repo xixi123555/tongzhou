@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/*", "services/*"]
+members = ["crates/*", "services/*", "apps/client/src-tauri"]
 
 [workspace.package]
 version = "0.1.0"
@@ -12,12 +12,16 @@ publish = false
 [workspace.dependencies]
 anyhow = "1"
 axum = { version = "0.8", features = ["ws"] }
+tonic = "0.14"
+tonic-prost = "0.14"
+argon2 = "=0.5.3"
+tokio-stream = { version = "0.1", features = ["net"] }
 directories = "6"
 base64 = "0.22"
 ring = "0.17"
 hex = "0.4"
-prost = "0.13"
-prost-types = "0.13"
+prost = "0.14"
+prost-types = "0.14"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
@@ -29,6 +33,8 @@ opentelemetry = { version = "0.33", default-features = false, features = ["trace
 opentelemetry_sdk = { version = "0.33", default-features = false, features = ["trace", "metrics"] }
 opentelemetry-otlp = { version = "0.33", default-features = false, features = ["trace", "metrics", "http-proto", "reqwest-blocking-client"] }
 tracing-opentelemetry = "0.34"
+tauri = { version = "=2.13.1", features = ["macos-private-api", "tray-icon"] }
+tauri-build = "=2.8.1"
 async-trait = "0.1"
 bytes = "1"
 futures-util = "0.3"

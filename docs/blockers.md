@@ -28,6 +28,6 @@
 
 ## B-5 P1 Windows 真机/VM 项待验证（P1-1、P1-4、P1-5）
 
-- 现象：P1-1 的 Windows Graphics Capture（当前实现为 DXGI Desktop Duplication 回退）、P1-4 的 UAC 安全桌面/锁屏输入、P1-5 的 Windows 服务/托盘/安装包/DPAPI 密钥存储无法在 macOS 上实测；P1-6 的账号与设备服务、P1-8 的 Tauri Mobile 尚未实现。
+- 现象：P1-1 的 Windows Graphics Capture（当前实现为 DXGI Desktop Duplication 回退）、P1-4 的 UAC 安全桌面/锁屏输入、P1-5 的 Windows 服务/托盘/安装包/DPAPI 密钥存储无法在 macOS 上实测；P1-6 已提供内存版本 gRPC 服务（见 ADR-0003，Postgres/Redis 持久化待 P2）；P1-8 的 Tauri Mobile 尚未实现。
 - 已处理：macOS 路径（ScreenCaptureKit 采集、VideoToolbox/OpenH264 编解码、CGEvent 输入注入、tray 之外的 hostd CLI）已实现并通过单元测试与浏览器 E2E；Windows 采集/输入代码按 cfg 保留并编译检查。
 - 建议：在 P0-6 的 Windows VM 主机上执行 P1 的 Windows 验收；NAT 矩阵、带宽/延迟基准需要先补齐 `bench/network`、`bench/latency` 脚本与多机网络环境。

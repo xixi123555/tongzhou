@@ -1,15 +1,35 @@
-//! tz-identity 可执行程序入口（P0 骨架：接入统一可观测性，业务逻辑按阶段实现）。
+//! tz-identity gRPC 服务入口；默认监听 0.0.0.0:7003。
 
-fn main() {
-    let service = tz_identity::SERVICE_NAME;
-    match tz_telemetry::init_telemetry(service) {
-        Ok(guard) => {
-            tracing::info!(service, "服务入口启动（P0 骨架）");
-            if let Err(error) = guard.shutdown() {
-                eprintln!("telemetry 关闭失败: {error}");
-            }
+use tz_types::tz::identity::v1::identity_service_server::IdentityServiceServer;
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    let guard = match tz_telemetry::init_telemetry(tz_identity::SERVICE_NAME) {
+        Ok(guard) => Some(guard),
+        Err(error) => {
+            eprintln!("telemetry 初始化失败: {error}");
+            None
         }
-        Err(error) => eprintln!("telemetry 初始化失败: {error}"),
+    };
+    let addr = std::env::var("TZ_IDENTITY_ADDR")
+        .unwrap_or_else(|_| "0.0.0.0:7003".to_owned())
+        .parse::<std::net::SocketAddr>()
+        .map_err(|error| anyhow::anyhow!("TZ_IDENTITY_ADDR 不是合法地址: {error}"))?;
+    let listener = tokio::net::TcpListener::bind(addr).await?;
+    let local_addr = listener.local_addr()?;
+    println!("tz-identity listening on {local_addr}");
+    let incoming = tokio_stream::wrappers::TcpListenerStream::new(listener);
+    let service = IdentityServiceServer::new(tz_identity::IdentityService::new());
+    tonic::transport::Server::builder()
+        .add_service(service)
+        .serve_with_incoming_shutdown(incoming, async {
+            let _ = tokio::signal::ctrl_c().await;
+        })
+        .await?;
+    if let Some(guard) = guard {
+        if let Err(error) = guard.shutdown() {
+            eprintln!("telemetry 关闭失败: {error}");
+        }
     }
-    println!("{service}: 尚未实现");
+    Ok(())
 }

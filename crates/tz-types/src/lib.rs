@@ -40,6 +40,15 @@ pub mod tz {
         }
     }
 
+    /// `tz.identity.v1`：账号、设备绑定、访问码与在线状态。
+    pub mod identity {
+        // protoc-gen-tonic 0.5.0 生成的客户端/服务端实现里带空 `///` 注释，clippy 会报 empty_docs。
+        #[allow(clippy::empty_docs)]
+        pub mod v1 {
+            include!("gen/tz/identity/v1/tz.identity.v1.rs");
+        }
+    }
+
     /// `tz.event.v1`：会话事件流。
     pub mod event {
         pub mod v1 {

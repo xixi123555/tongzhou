@@ -1,9 +1,18 @@
 // 首页：输入设备码与访问码连接他人电脑，展示最近连接与主题切换。
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Button, Card, EmptyState, IconButton, Input } from '@remotefuture/ui';
+import { Badge, Button, Card, EmptyState, IconButton, Input, Switch } from '@remotefuture/ui';
 import { getLocale, t } from '../i18n';
 import { useAppStore } from '../store';
+import {
+  disconnectActive,
+  getHostSnapshot,
+  getPermissionStatus,
+  isDesktop,
+  requestPermission,
+  setAllowIncoming,
+} from '../lib/desktop';
+import type { DesktopHostSnapshot, DesktopPermissionStatus, PermissionKind } from '../lib/desktop';
 
 export interface HomePageProps {
   onConnect: (deviceId: string, accessCode: string) => void;
@@ -18,6 +27,9 @@ export function HomePage({ onConnect }: HomePageProps) {
   );
   const codeRef = useRef<HTMLInputElement>(null);
   const recent = useAppStore((state) => state.recent);
+  const desktop = isDesktop();
+  const [host, setHost] = useState<DesktopHostSnapshot | null>(null);
+  const [permission, setPermission] = useState<DesktopPermissionStatus | null>(null);
 
   const formatter = useMemo(
     () =>
@@ -29,6 +41,52 @@ export function HomePage({ onConnect }: HomePageProps) {
       }),
     [],
   );
+
+  useEffect(() => {
+    if (!desktop) return;
+    let cancelled = false;
+    const refresh = async () => {
+      try {
+        const [snapshot, status] = await Promise.all([getHostSnapshot(), getPermissionStatus()]);
+        if (cancelled) return;
+        setHost(snapshot);
+        setPermission(status);
+      } catch {
+        // Tauri 命令在窗口初始化阶段可能暂不可用，下一次轮询会重试。
+      }
+    };
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 2000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [desktop]);
+
+  const refreshDesktop = async () => {
+    try {
+      const [snapshot, status] = await Promise.all([getHostSnapshot(), getPermissionStatus()]);
+      setHost(snapshot);
+      setPermission(status);
+    } catch {
+      // 忽略刷新失败，等待下一次轮询。
+    }
+  };
+
+  const handleAllowIncoming = async (value: boolean) => {
+    await setAllowIncoming(value);
+    await refreshDesktop();
+  };
+
+  const handleDisconnectActive = async () => {
+    await disconnectActive();
+    await refreshDesktop();
+  };
+
+  const handlePermission = async (kind: PermissionKind) => {
+    await requestPermission(kind);
+    await refreshDesktop();
+  };
 
   const toggleTheme = () => {
     const next = theme === 'light' ? 'dark' : 'light';
@@ -160,6 +218,70 @@ export function HomePage({ onConnect }: HomePageProps) {
             </ul>
           )}
         </Card>
+
+        {desktop && (
+          <Card title={t('home.localDeviceTitle')} className="lg:col-span-2">
+            {host && (
+              <div className="space-y-4">
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div>
+                    <p className="text-xs text-text-muted">{t('home.deviceId')}</p>
+                    <p className="font-mono text-lg text-text">{host.deviceId}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-text-muted">{t('home.accessCode')}</p>
+                    <p className="font-mono text-lg text-text">{host.accessCode}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-text-muted">{t('home.signalLabel')}</p>
+                    <Badge tone={host.signalConnected ? 'success' : 'warning'}>
+                      {host.signalConnected ? t('home.hostOnline') : t('home.hostOffline')}
+                    </Badge>
+                  </div>
+                </div>
+                {host.activeSession && (
+                  <p className="text-sm text-text-muted">
+                    {t('home.activeSession', { name: host.activeSession.controllerName })}
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+                  <Switch
+                    checked={host.allowIncoming}
+                    onCheckedChange={(checked) => void handleAllowIncoming(checked)}
+                    label={t('home.allowIncoming')}
+                  />
+                  {host.activeSession && (
+                    <Button variant="danger" size="sm" onClick={() => void handleDisconnectActive()}>
+                      {t('session.disconnect')}
+                    </Button>
+                  )}
+                </div>
+                {permission && (!permission.screenRecording || !permission.accessibility) && (
+                  <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
+                    {!permission.screenRecording && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => void handlePermission('screenRecording')}
+                      >
+                        {t('home.grantScreenRecording')}
+                      </Button>
+                    )}
+                    {!permission.accessibility && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => void handlePermission('accessibility')}
+                      >
+                        {t('home.grantAccessibility')}
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </Card>
+        )}
       </main>
     </div>
   );

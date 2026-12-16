@@ -1,0 +1,200 @@
+syntax = "proto3";
+
+package tz.identity.v1;
+
+// 账号资料。
+message AccountProfile {
+  string account_id = 1;
+  string email = 2;
+  string phone = 3;
+  string display_name = 4;
+}
+
+// 登录会话：控制端用 access_token 调用账号级接口。
+message AuthSession {
+  AccountProfile account = 1;
+  string access_token = 2;
+  int64 expires_ts_ms = 3;
+}
+
+message RegisterRequest {
+  string email = 1;
+  string phone = 2;
+  string password = 3;
+  string display_name = 4;
+}
+
+message RegisterResponse {
+  AuthSession session = 1;
+}
+
+message LoginRequest {
+  // 邮箱或手机号。
+  string identifier = 1;
+  string password = 2;
+}
+
+message LoginResponse {
+  AuthSession session = 1;
+}
+
+// 扫码登录票据。
+message CreateQrLoginRequest {}
+
+message CreateQrLoginResponse {
+  QrLoginTicket ticket = 1;
+}
+
+message QrLoginTicket {
+  string ticket = 1;
+  // 二维码内容（tz://login?ticket=...）。
+  string qr_payload = 2;
+  int64 expires_ts_ms = 3;
+}
+
+enum QrLoginState {
+  QR_LOGIN_STATE_UNSPECIFIED = 0;
+  QR_LOGIN_STATE_PENDING = 1;
+  QR_LOGIN_STATE_CONFIRMED = 2;
+  QR_LOGIN_STATE_EXPIRED = 3;
+  QR_LOGIN_STATE_CONSUMED = 4;
+}
+
+message PollQrLoginRequest {
+  string ticket = 1;
+}
+
+message PollQrLoginResponse {
+  QrLoginStatus status = 1;
+}
+
+message QrLoginStatus {
+  QrLoginState state = 1;
+  AuthSession session = 2;
+}
+
+message ConfirmQrLoginRequest {
+  string ticket = 1;
+  string access_token = 2;
+}
+
+message ConfirmQrLoginResponse {
+  bool confirmed = 1;
+}
+
+// 绑定到账号的被控设备。
+message DeviceInfo {
+  string device_id = 1;
+  string name = 2;
+  string account_id = 3;
+  bool online = 4;
+  int64 last_seen_ts_ms = 5;
+  int64 created_ts_ms = 6;
+  string host_public_key = 7;
+}
+
+message BindDeviceRequest {
+  string access_token = 1;
+  string name = 2;
+  string host_public_key = 3;
+}
+
+message BindDeviceResponse {
+  DeviceInfo device = 1;
+  // 被控端长期设备令牌，用于心跳与信令登记校验。
+  string device_token = 2;
+}
+
+message ListDevicesRequest {
+  string access_token = 1;
+}
+
+message ListDevicesResponse {
+  repeated DeviceInfo devices = 1;
+}
+
+message RefreshDeviceCodeRequest {
+  string access_token = 1;
+  string device_id = 2;
+}
+
+message RefreshDeviceCodeResponse {
+  DeviceInfo device = 1;
+}
+
+message IssueAccessCodeRequest {
+  string access_token = 1;
+  string device_id = 2;
+}
+
+message IssueAccessCodeResponse {
+  AccessCodeInfo code = 1;
+}
+
+// 临时访问码：6 位数字，单次有效，10 分钟过期。
+message AccessCodeInfo {
+  string code = 1;
+  int64 expires_ts_ms = 2;
+  string device_id = 3;
+}
+
+message VerifyAccessCodeRequest {
+  string device_id = 1;
+  string code = 2;
+}
+
+message VerifyAccessCodeResponse {
+  bool valid = 1;
+  string reason = 2;
+}
+
+message DeviceHeartbeatRequest {
+  string device_id = 1;
+  string device_token = 2;
+}
+
+message DeviceHeartbeatResponse {
+  int64 server_ts_ms = 1;
+}
+
+message GetDeviceStatusRequest {
+  repeated string device_ids = 1;
+}
+
+message DeviceStatus {
+  string device_id = 1;
+  bool online = 2;
+  int64 last_seen_ts_ms = 3;
+}
+
+message GetDeviceStatusResponse {
+  repeated DeviceStatus statuses = 1;
+}
+
+message VerifyDeviceTokenRequest {
+  string device_id = 1;
+  string device_token = 2;
+}
+
+message VerifyDeviceTokenResponse {
+  bool valid = 1;
+  string account_id = 2;
+}
+
+// 账号与设备服务（gRPC）。P1 先覆盖邮箱注册/登录、设备绑定、设备码刷新、
+// 临时访问码、心跳在线状态与扫码登录；手机号验证码登录在短信通道接入后补充。
+service IdentityService {
+  rpc Register(RegisterRequest) returns (RegisterResponse);
+  rpc Login(LoginRequest) returns (LoginResponse);
+  rpc CreateQrLogin(CreateQrLoginRequest) returns (CreateQrLoginResponse);
+  rpc PollQrLogin(PollQrLoginRequest) returns (PollQrLoginResponse);
+  rpc ConfirmQrLogin(ConfirmQrLoginRequest) returns (ConfirmQrLoginResponse);
+  rpc BindDevice(BindDeviceRequest) returns (BindDeviceResponse);
+  rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse);
+  rpc RefreshDeviceCode(RefreshDeviceCodeRequest) returns (RefreshDeviceCodeResponse);
+  rpc IssueAccessCode(IssueAccessCodeRequest) returns (IssueAccessCodeResponse);
+  rpc VerifyAccessCode(VerifyAccessCodeRequest) returns (VerifyAccessCodeResponse);
+  rpc DeviceHeartbeat(DeviceHeartbeatRequest) returns (DeviceHeartbeatResponse);
+  rpc GetDeviceStatus(GetDeviceStatusRequest) returns (GetDeviceStatusResponse);
+  rpc VerifyDeviceToken(VerifyDeviceTokenRequest) returns (VerifyDeviceTokenResponse);
+}

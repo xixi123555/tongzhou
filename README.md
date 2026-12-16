@@ -62,6 +62,24 @@ VITE_TZ_SIGNAL_URL=ws://127.0.0.1:7002/ws pnpm dev:web
 
 端到端测试：`make test-e2e`（自动构建二进制与 Web，启动真实信令/合成被控端，用浏览器验证访问码校验、WebRTC 画面、鼠标/键盘/文本输入、画质切换与断开）。
 
+## 桌面端（Tauri）
+
+```bash
+pnpm --filter @remotefuture/client tauri dev     # 桌面端开发（内嵌被控端服务 + 托盘常驻）
+pnpm --filter @remotefuture/client tauri build   # 构建 remoteFuture.app / dmg
+```
+
+桌面端启动时自动读取/生成本机设备配置（`TZ_CONFIG_DIR` 可隔离）并在后台登记信令；首页显示本机设备码、访问码与允许远程协助开关。关闭窗口只隐藏到托盘，退出请用托盘菜单。
+
+## 账号与设备服务（P1-6）
+
+```bash
+cargo run -p tz-identity        # gRPC，默认 0.0.0.0:7003
+cargo test -p tz-identity       # 5 个存储单测 + 1 个 gRPC 集成测试
+```
+
+P1 阶段使用进程内存储（见 `docs/adr/0003-identity-in-memory-store.md`），协议与过期语义已按方案实现。
+
 ## 命名约定
 
 - 用户可见产品名：**remoteFuture**（应用标识 `com.remotefuture.app`）。

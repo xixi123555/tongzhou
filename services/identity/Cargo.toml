@@ -14,5 +14,17 @@ name = "tz-identity"
 path = "src/main.rs"
 
 [dependencies]
+anyhow.workspace = true
+argon2.workspace = true
+prost.workspace = true
+rand.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-stream.workspace = true
+tonic.workspace = true
 tracing.workspace = true
 tz-telemetry.workspace = true
+tz-types = { path = "../../crates/tz-types" }
+
+[dev-dependencies]
+tokio-stream.workspace = true

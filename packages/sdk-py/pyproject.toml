@@ -30,6 +30,7 @@ testpaths = ["tests"]
 python_version = "3.12"
 strict = true
 disable_error_code = ["import-untyped"]
+exclude = ["^src/tz/"]
 
 [[tool.mypy.overrides]]
 module = ["tz.*"]
