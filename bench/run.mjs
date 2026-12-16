@@ -76,6 +76,11 @@ const suites = [
     args: [path.join(root, 'bench', 'network', 'run.mjs')],
   },
   {
+    name: '家庭诊断',
+    command: process.execPath,
+    args: [path.join(root, 'bench', 'family', 'run.mjs')],
+  },
+  {
     name: 'TZ-Bench 校验',
     command: process.execPath,
     args: [path.join(root, 'bench', 'tz-bench', 'run.mjs'), '--validate-only'],

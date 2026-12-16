@@ -1,0 +1,365 @@
+{
+  "description": "P6-2 家庭常见问题标注集（60 个问题：50 个 Playbook 覆盖、10 个未覆盖）",
+  "cases": [
+    {
+      "id": "family-001",
+      "problem": "打印机脱机，修复打印机脱机怎么处理",
+      "expected_playbook_id": "pb-001",
+      "simulate": "success"
+    },
+    {
+      "id": "family-002",
+      "problem": "打印机离线，修复打印机脱机怎么处理",
+      "expected_playbook_id": "pb-001",
+      "simulate": "success"
+    },
+    {
+      "id": "family-003",
+      "problem": "电脑没有声音，电脑没有声音怎么处理",
+      "expected_playbook_id": "pb-002",
+      "simulate": "success"
+    },
+    {
+      "id": "family-004",
+      "problem": "没有声音，电脑没有声音怎么处理",
+      "expected_playbook_id": "pb-002",
+      "simulate": "success"
+    },
+    {
+      "id": "family-005",
+      "problem": "wifi 连不上，Wi-Fi 无法连接怎么处理",
+      "expected_playbook_id": "pb-003",
+      "simulate": "success"
+    },
+    {
+      "id": "family-006",
+      "problem": "无线网络无法连接，Wi-Fi 无法连接怎么处理",
+      "expected_playbook_id": "pb-003",
+      "simulate": "success"
+    },
+    {
+      "id": "family-007",
+      "problem": "字体太小，系统字体太小怎么处理",
+      "expected_playbook_id": "pb-004",
+      "simulate": "success"
+    },
+    {
+      "id": "family-008",
+      "problem": "字太小看不清，系统字体太小怎么处理",
+      "expected_playbook_id": "pb-004",
+      "simulate": "success"
+    },
+    {
+      "id": "family-009",
+      "problem": "浏览器弹窗广告，浏览器弹窗广告怎么处理",
+      "expected_playbook_id": "pb-005",
+      "simulate": "success"
+    },
+    {
+      "id": "family-010",
+      "problem": "弹窗广告太多，浏览器弹窗广告怎么处理",
+      "expected_playbook_id": "pb-005",
+      "simulate": "success"
+    },
+    {
+      "id": "family-011",
+      "problem": "浏览器主页被改，浏览器主页被篡改怎么处理",
+      "expected_playbook_id": "pb-006",
+      "simulate": "success"
+    },
+    {
+      "id": "family-012",
+      "problem": "主页变成广告网站，浏览器主页被篡改怎么处理",
+      "expected_playbook_id": "pb-006",
+      "simulate": "success"
+    },
+    {
+      "id": "family-013",
+      "problem": "蓝牙耳机没声音，蓝牙耳机没有声音怎么处理",
+      "expected_playbook_id": "pb-007",
+      "simulate": "success"
+    },
+    {
+      "id": "family-014",
+      "problem": "蓝牙耳机连接失败，蓝牙耳机没有声音怎么处理",
+      "expected_playbook_id": "pb-007",
+      "simulate": "success"
+    },
+    {
+      "id": "family-015",
+      "problem": "摄像头打不开，摄像头打不开怎么处理",
+      "expected_playbook_id": "pb-008",
+      "simulate": "success"
+    },
+    {
+      "id": "family-016",
+      "problem": "相机无法使用，摄像头打不开怎么处理",
+      "expected_playbook_id": "pb-008",
+      "simulate": "success"
+    },
+    {
+      "id": "family-017",
+      "problem": "麦克风没声音，麦克风没有声音怎么处理",
+      "expected_playbook_id": "pb-009",
+      "simulate": "success"
+    },
+    {
+      "id": "family-018",
+      "problem": "对方听不到我说话，麦克风没有声音怎么处理",
+      "expected_playbook_id": "pb-009",
+      "simulate": "success"
+    },
+    {
+      "id": "family-019",
+      "problem": "pdf 无法打印，PDF 无法打印怎么处理",
+      "expected_playbook_id": "pb-010",
+      "simulate": "success"
+    },
+    {
+      "id": "family-020",
+      "problem": "pdf 打印空白，PDF 无法打印怎么处理",
+      "expected_playbook_id": "pb-010",
+      "simulate": "success"
+    },
+    {
+      "id": "family-021",
+      "problem": "excel 求和，Excel 求和公式怎么处理",
+      "expected_playbook_id": "pb-011",
+      "simulate": "success"
+    },
+    {
+      "id": "family-022",
+      "problem": "sum 公式，Excel 求和公式怎么处理",
+      "expected_playbook_id": "pb-011",
+      "simulate": "success"
+    },
+    {
+      "id": "family-023",
+      "problem": "word 另存为 pdf，Word 另存为 PDF怎么处理",
+      "expected_playbook_id": "pb-012",
+      "simulate": "success"
+    },
+    {
+      "id": "family-024",
+      "problem": "Word 导出 PDF，Word 另存为 PDF怎么处理",
+      "expected_playbook_id": "pb-012",
+      "simulate": "success"
+    },
+    {
+      "id": "family-025",
+      "problem": "邮件发送失败，邮件发送失败怎么处理",
+      "expected_playbook_id": "pb-013",
+      "simulate": "success"
+    },
+    {
+      "id": "family-026",
+      "problem": "outlook 无法发邮件，邮件发送失败怎么处理",
+      "expected_playbook_id": "pb-013",
+      "simulate": "success"
+    },
+    {
+      "id": "family-027",
+      "problem": "vpn 连不上，VPN 无法连接怎么处理",
+      "expected_playbook_id": "pb-014",
+      "simulate": "success"
+    },
+    {
+      "id": "family-028",
+      "problem": "vpn 拨号失败，VPN 无法连接怎么处理",
+      "expected_playbook_id": "pb-014",
+      "simulate": "success"
+    },
+    {
+      "id": "family-029",
+      "problem": "屏幕太暗，屏幕太暗怎么处理",
+      "expected_playbook_id": "pb-015",
+      "simulate": "success"
+    },
+    {
+      "id": "family-030",
+      "problem": "亮度调到最高还是暗，屏幕太暗怎么处理",
+      "expected_playbook_id": "pb-015",
+      "simulate": "success"
+    },
+    {
+      "id": "family-031",
+      "problem": "双显示器，双显示器扩展模式怎么处理",
+      "expected_playbook_id": "pb-016",
+      "simulate": "success"
+    },
+    {
+      "id": "family-032",
+      "problem": "扩展显示器，双显示器扩展模式怎么处理",
+      "expected_playbook_id": "pb-016",
+      "simulate": "failure"
+    },
+    {
+      "id": "family-033",
+      "problem": "默认浏览器，默认浏览器设置怎么处理",
+      "expected_playbook_id": "pb-017",
+      "simulate": "success"
+    },
+    {
+      "id": "family-034",
+      "problem": "打开链接总是用别的浏览器，默认浏览器设置怎么处理",
+      "expected_playbook_id": "pb-017",
+      "simulate": "failure"
+    },
+    {
+      "id": "family-035",
+      "problem": "c 盘满了，C 盘空间不足怎么处理",
+      "expected_playbook_id": "pb-018",
+      "simulate": "success"
+    },
+    {
+      "id": "family-036",
+      "problem": "磁盘空间不足，C 盘空间不足怎么处理",
+      "expected_playbook_id": "pb-018",
+      "simulate": "failure"
+    },
+    {
+      "id": "family-037",
+      "problem": "开机很慢，电脑开机很慢怎么处理",
+      "expected_playbook_id": "pb-019",
+      "simulate": "success"
+    },
+    {
+      "id": "family-038",
+      "problem": "启动项太多，电脑开机很慢怎么处理",
+      "expected_playbook_id": "pb-019",
+      "simulate": "failure"
+    },
+    {
+      "id": "family-039",
+      "problem": "键盘输入错乱，键盘输入错乱怎么处理",
+      "expected_playbook_id": "pb-020",
+      "simulate": "success"
+    },
+    {
+      "id": "family-040",
+      "problem": "输入法变成英文，键盘输入错乱怎么处理",
+      "expected_playbook_id": "pb-020",
+      "simulate": "failure"
+    },
+    {
+      "id": "family-041",
+      "problem": "系统时间不准，系统时间不准怎么处理",
+      "expected_playbook_id": "pb-021",
+      "simulate": "success"
+    },
+    {
+      "id": "family-042",
+      "problem": "时间不同步，系统时间不准怎么处理",
+      "expected_playbook_id": "pb-021",
+      "simulate": "failure"
+    },
+    {
+      "id": "family-043",
+      "problem": "共享打印机，共享打印机连接失败怎么处理",
+      "expected_playbook_id": "pb-022",
+      "simulate": "success"
+    },
+    {
+      "id": "family-044",
+      "problem": "共享打印机无法连接，共享打印机连接失败怎么处理",
+      "expected_playbook_id": "pb-022",
+      "simulate": "failure"
+    },
+    {
+      "id": "family-045",
+      "problem": "扫描二维码，扫描二维码怎么处理",
+      "expected_playbook_id": "pb-023",
+      "simulate": "success"
+    },
+    {
+      "id": "family-046",
+      "problem": "二维码扫不出来，扫描二维码怎么处理",
+      "expected_playbook_id": "pb-023",
+      "simulate": "failure"
+    },
+    {
+      "id": "family-047",
+      "problem": "teams 没声音，会议软件没有声音怎么处理",
+      "expected_playbook_id": "pb-024",
+      "simulate": "success"
+    },
+    {
+      "id": "family-048",
+      "problem": "zoom 没有声音，会议软件没有声音怎么处理",
+      "expected_playbook_id": "pb-024",
+      "simulate": "failure"
+    },
+    {
+      "id": "family-049",
+      "problem": "微信没声音，微信语音没有声音怎么处理",
+      "expected_playbook_id": "pb-025",
+      "simulate": "success"
+    },
+    {
+      "id": "family-050",
+      "problem": "微信语音通话没声音，微信语音没有声音怎么处理",
+      "expected_playbook_id": "pb-025",
+      "simulate": "failure"
+    },
+    {
+      "id": "family-051",
+      "problem": "U 盘读不出来怎么办",
+      "expected_playbook_id": null,
+      "simulate": "uncovered"
+    },
+    {
+      "id": "family-052",
+      "problem": "回收站清空后如何恢复文件",
+      "expected_playbook_id": null,
+      "simulate": "uncovered"
+    },
+    {
+      "id": "family-053",
+      "problem": "桌面图标不见了怎么办",
+      "expected_playbook_id": null,
+      "simulate": "uncovered"
+    },
+    {
+      "id": "family-054",
+      "problem": "壁纸无法更换怎么办",
+      "expected_playbook_id": null,
+      "simulate": "uncovered"
+    },
+    {
+      "id": "family-055",
+      "problem": "电脑睡眠后无法唤醒",
+      "expected_playbook_id": null,
+      "simulate": "uncovered"
+    },
+    {
+      "id": "family-056",
+      "problem": "锁屏密码忘记了怎么办",
+      "expected_playbook_id": null,
+      "simulate": "uncovered"
+    },
+    {
+      "id": "family-057",
+      "problem": "手机投屏搜不到电脑",
+      "expected_playbook_id": null,
+      "simulate": "uncovered"
+    },
+    {
+      "id": "family-058",
+      "problem": "读卡器识别不到存储卡",
+      "expected_playbook_id": null,
+      "simulate": "uncovered"
+    },
+    {
+      "id": "family-059",
+      "problem": "电脑风扇声音很吵",
+      "expected_playbook_id": null,
+      "simulate": "uncovered"
+    },
+    {
+      "id": "family-060",
+      "problem": "电脑开机很慢怎么办",
+      "expected_playbook_id": null,
+      "simulate": "uncovered"
+    }
+  ]
+}
