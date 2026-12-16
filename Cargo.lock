@@ -5778,6 +5778,18 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 [[package]]
 name = "tz-action"
 version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "ed25519-dalek",
+ "prost",
+ "rand 0.8.8",
+ "thiserror 2.0.21",
+ "tz-audit",
+ "tz-guard",
+ "tz-input",
+ "tz-perception",
+ "tz-types",
+]
 
 [[package]]
 name = "tz-agent"
@@ -5958,6 +5970,12 @@ dependencies = [
 [[package]]
 name = "tz-perception"
 version = "0.1.0"
+dependencies = [
+ "rand 0.8.8",
+ "serde",
+ "thiserror 2.0.21",
+ "tz-types",
+]
 
 [[package]]
 name = "tz-playbook"

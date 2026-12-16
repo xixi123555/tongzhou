@@ -9,3 +9,15 @@ publish.workspace = true
 path = "src/lib.rs"
 
 [dependencies]
+anyhow.workspace = true
+prost.workspace = true
+rand.workspace = true
+thiserror.workspace = true
+tz-audit = { path = "../tz-audit" }
+tz-guard = { path = "../tz-guard" }
+tz-input = { path = "../tz-input" }
+tz-perception = { path = "../tz-perception" }
+tz-types = { path = "../tz-types" }
+
+[dev-dependencies]
+ed25519-dalek.workspace = true

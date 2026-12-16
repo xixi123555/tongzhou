@@ -131,7 +131,6 @@ const SYSTEM_SETTINGS_APPS: &[&str] = &[
     "system settings",
     "settings",
     "control panel",
-    "control.exe",
     "systemsettings",
     "regedit",
     "注册表",

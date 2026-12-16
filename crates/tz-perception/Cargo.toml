@@ -9,3 +9,7 @@ publish.workspace = true
 path = "src/lib.rs"
 
 [dependencies]
+rand.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tz-types = { path = "../tz-types" }
