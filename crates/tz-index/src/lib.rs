@@ -110,7 +110,7 @@ fn scan_dir_recursive(
         }
         let body_text = if TEXT_EXTENSIONS.contains(&extension.as_str()) {
             read_text_limited(&path).unwrap_or_default()
-        } else if matches!(extension.as_str(), "docx" | "pptx" | "xlsx") {
+        } else if matches!(extension.as_str(), "docx" | "pptx" | "xlsx" | "pdf") {
             extract_document_text(&path, &extension)
         } else {
             String::new()
