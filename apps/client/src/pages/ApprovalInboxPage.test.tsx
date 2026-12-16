@@ -4,7 +4,7 @@ import { ApprovalInboxPage } from './ApprovalInboxPage';
 
 describe('ApprovalInboxPage', () => {
   it('loads approvals and sends a reject decision', async () => {
-    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    const fetchMock = vi.fn(async (url: string) => {
       if (url.endsWith('/v1/approvals')) {
         return new Response(
           JSON.stringify({
