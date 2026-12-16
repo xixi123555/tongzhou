@@ -67,6 +67,8 @@ pub mod tz {
 
     /// `tz.task.v1`：异步任务。
     pub mod task {
+        // tonic 生成的 TaskService 客户端/服务端含空文档注释，在此模块豁免 clippy empty_docs。
+        #[allow(clippy::empty_docs)]
         pub mod v1 {
             include!("gen/tz/task/v1/tz.task.v1.rs");
         }

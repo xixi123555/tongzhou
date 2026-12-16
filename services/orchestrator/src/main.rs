@@ -1,19 +1,21 @@
-//! tz-orchestrator 可执行程序入口（P0 骨架：接入统一可观测性，业务逻辑按阶段实现）。
+//! tz-orchestrator 可执行程序：任务 REST API（进程内状态，持久化/执行器待接入）。
 
-fn main() {
-    let service = tz_orchestrator::SERVICE_NAME;
-    match tz_telemetry::init_telemetry(service) {
-        Ok(guard) => {
-            tracing::info!(service, "服务入口启动（P0 骨架）");
-            if let Err(error) = guard.shutdown() {
-                eprintln!("telemetry 关闭失败: {error}");
-            }
+#[tokio::main]
+async fn main() {
+    let _ = tz_telemetry::init_telemetry(tz_orchestrator::SERVICE_NAME);
+    let addr = std::env::var("TZ_ORCHESTRATOR_HTTP_ADDR").unwrap_or_else(|_| "127.0.0.1:7010".into());
+    let listener = match tokio::net::TcpListener::bind(&addr).await {
+        Ok(listener) => listener,
+        Err(error) => {
+            eprintln!("绑定 {addr} 失败: {error}");
+            std::process::exit(1);
         }
-        Err(error) => eprintln!("telemetry 初始化失败: {error}"),
+    };
+    eprintln!("tz-orchestrator REST 监听 http://{addr}");
+    if let Err(error) =
+        axum::serve(listener, tz_orchestrator::http_router(tz_orchestrator::TaskOrchestrator::default()))
+            .await
+    {
+        eprintln!("任务服务退出: {error}");
     }
-    let orchestrator = tz_orchestrator::TaskOrchestrator::default();
-    println!(
-        "{service}: 已加载任务编排状态机（{} 个任务），待接入执行器/通知/持久化",
-        orchestrator.tasks().len()
-    );
 }

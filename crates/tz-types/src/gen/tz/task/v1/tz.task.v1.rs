@@ -73,4 +73,61 @@ impl TaskStatus {
         }
     }
 }
+/// 创建异步任务请求。
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateTaskRequest {
+    /// 为空时由服务端生成。
+    #[prost(string, tag = "1")]
+    pub task_id: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub host_device_id: ::prost::alloc::string::String,
+    #[prost(string, tag = "3")]
+    pub instruction: ::prost::alloc::string::String,
+    #[prost(string, tag = "4")]
+    pub grant_id: ::prost::alloc::string::String,
+    /// 为 0 时默认当前时间 + 24 小时。
+    #[prost(int64, tag = "5")]
+    pub deadline_ts_ms: i64,
+}
+/// 创建异步任务响应。
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateTaskResponse {
+    #[prost(message, optional, tag = "1")]
+    pub task: ::core::option::Option<Task>,
+}
+/// 查询单个任务请求。
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetTaskRequest {
+    #[prost(string, tag = "1")]
+    pub task_id: ::prost::alloc::string::String,
+}
+/// 查询单个任务响应。
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetTaskResponse {
+    #[prost(message, optional, tag = "1")]
+    pub task: ::core::option::Option<Task>,
+}
+/// 列出任务请求。
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListTasksRequest {
+}
+/// 列出任务响应。
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListTasksResponse {
+    #[prost(message, repeated, tag = "1")]
+    pub tasks: ::prost::alloc::vec::Vec<Task>,
+}
+/// 取消任务请求。
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CancelTaskRequest {
+    #[prost(string, tag = "1")]
+    pub task_id: ::prost::alloc::string::String,
+}
+/// 取消任务响应。
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CancelTaskResponse {
+    #[prost(message, optional, tag = "1")]
+    pub task: ::core::option::Option<Task>,
+}
+include!("tz.task.v1.tonic.rs");
 // @@protoc_insertion_point(module)

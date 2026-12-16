@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+package tz.task.v1;
+
+import "tz/task/v1/task.proto";
+
+// 创建异步任务请求。
+message CreateTaskRequest {
+  // 为空时由服务端生成。
+  string task_id = 1;
+  string host_device_id = 2;
+  string instruction = 3;
+  string grant_id = 4;
+  // 为 0 时默认当前时间 + 24 小时。
+  int64 deadline_ts_ms = 5;
+}
+
+// 创建异步任务响应。
+message CreateTaskResponse {
+  Task task = 1;
+}
+
+// 查询单个任务请求。
+message GetTaskRequest {
+  string task_id = 1;
+}
+
+// 查询单个任务响应。
+message GetTaskResponse {
+  Task task = 1;
+}
+
+// 列出任务请求。
+message ListTasksRequest {}
+
+// 列出任务响应。
+message ListTasksResponse {
+  repeated Task tasks = 1;
+}
+
+// 取消任务请求。
+message CancelTaskRequest {
+  string task_id = 1;
+}
+
+// 取消任务响应。
+message CancelTaskResponse {
+  Task task = 1;
+}
+
+// 异步任务服务（REST 网关提供等价 JSON 端点）。
+service TaskService {
+  rpc CreateTask(CreateTaskRequest) returns (CreateTaskResponse);
+  rpc GetTask(GetTaskRequest) returns (GetTaskResponse);
+  rpc ListTasks(ListTasksRequest) returns (ListTasksResponse);
+  rpc CancelTask(CancelTaskRequest) returns (CancelTaskResponse);
+}

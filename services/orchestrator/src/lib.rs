@@ -471,6 +471,9 @@ impl TaskOrchestrator {
     }
 }
 
+pub mod http;
+pub use http::http_router;
+
 #[cfg(test)]
 mod tests {
     use super::*;

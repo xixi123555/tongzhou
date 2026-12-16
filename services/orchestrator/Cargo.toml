@@ -14,7 +14,15 @@ name = "tz-orchestrator"
 path = "src/main.rs"
 
 [dependencies]
+axum.workspace = true
+prost.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
+tokio.workspace = true
+tower-http = { version = "0.6", features = ["cors"] }
 tracing.workspace = true
 tz-telemetry.workspace = true
 tz-types = { path = "../../crates/tz-types" }
+
+[dev-dependencies]
+reqwest.workspace = true
