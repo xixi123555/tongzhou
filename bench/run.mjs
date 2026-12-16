@@ -56,6 +56,11 @@ const suites = [
     args: [path.join(root, 'bench', 'semantic', 'run.mjs')],
   },
   {
+    name: '文件索引',
+    command: process.execPath,
+    args: [path.join(root, 'bench', 'index', 'run.mjs')],
+  },
+  {
     name: 'TZ-Bench 校验',
     command: process.execPath,
     args: [path.join(root, 'bench', 'tz-bench', 'run.mjs'), '--validate-only'],
