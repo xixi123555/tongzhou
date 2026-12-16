@@ -8,6 +8,10 @@ use tz_types::tz::transport::v1::QualityPreset;
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    let crash_dir = std::env::var_os("TZ_CRASH_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::env::temp_dir().join("remotefuture-crash"));
+    tz_release::install_panic_hook(crash_dir);
     let guard = match tz_telemetry::init_telemetry(tz_host::SERVICE_NAME) {
         Ok(guard) => Some(guard),
         Err(error) => {

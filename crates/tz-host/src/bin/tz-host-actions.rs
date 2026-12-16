@@ -8,6 +8,10 @@ use tz_guard::GrantTemplate;
 
 #[tokio::main]
 async fn main() {
+    let crash_dir = std::env::var_os("TZ_CRASH_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::env::temp_dir().join("remotefuture-crash"));
+    tz_release::install_panic_hook(crash_dir);
     let _ = tz_telemetry::init_telemetry("tz-host-actions");
     let http_addr = std::env::var("TZ_HOST_ACTIONS_HTTP_ADDR").unwrap_or_else(|_| "127.0.0.1:7005".into());
     let grpc_addr = std::env::var("TZ_HOST_ACTIONS_GRPC_ADDR").unwrap_or_else(|_| "127.0.0.1:7006".into());

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "minSupportedVersion": "0.1.0",
+  "channels": [
+    {
+      "name": "internal",
+      "endpoint": "https://updates.example.invalid/remotefuture/internal/latest.json",
+      "rolloutStages": [100],
+      "description": "内测渠道，全量内测用户"
+    },
+    {
+      "name": "beta",
+      "endpoint": "https://updates.example.invalid/remotefuture/beta/latest.json",
+      "rolloutStages": [1, 10, 50, 100],
+      "description": "灰度渠道，按 1%→10%→50%→100% 分阶段放量"
+    },
+    {
+      "name": "stable",
+      "endpoint": "https://updates.example.invalid/remotefuture/stable/latest.json",
+      "rolloutStages": [1, 10, 50, 100],
+      "description": "正式渠道，按 1%→10%→50%→100% 分阶段放量"
+    }
+  ],
+  "platforms": ["windows-x86_64", "macos-aarch64", "macos-x86_64", "linux-x86_64"]
+}

@@ -40,6 +40,10 @@ fn build_llm() -> Result<(Arc<dyn LlmProvider>, String), String> {
 
 #[tokio::main]
 async fn main() {
+    let crash_dir = std::env::var_os("TZ_CRASH_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::env::temp_dir().join("remotefuture-crash"));
+    tz_release::install_panic_hook(crash_dir);
     let instruction = std::env::args().nth(1).or_else(|| std::env::var("TZ_AGENT_INSTRUCTION").ok());
     let Some(instruction) = instruction.filter(|value| !value.trim().is_empty()) else {
         eprintln!("用法：tz-agent <指令>（或设置 TZ_AGENT_INSTRUCTION）");

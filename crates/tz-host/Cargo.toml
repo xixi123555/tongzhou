@@ -37,6 +37,7 @@ tz-gateway = { path = "../../services/gateway" }
 tz-guard = { path = "../tz-guard" }
 tz-input = { path = "../tz-input" }
 tz-perception = { path = "../tz-perception" }
+tz-release = { path = "../tz-release" }
 tz-telemetry.workspace = true
 tz-transport = { path = "../tz-transport" }
 tz-types = { path = "../tz-types" }

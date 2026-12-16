@@ -38,3 +38,15 @@
 - 现象：`identity`、`audit-ledger`、`policy`、`orchestrator`、`playbook` 服务已完成协议/领域逻辑（全部或部分）与测试，但持久化暂用进程内存储；Postgres/Redis 接入与迁移集成测试尚未完成（`deploy/postgres/001_audit_ledger.sql` 已提供只追加表与触发器）。
 - 已处理：业务逻辑与过期/追加/版本规则均有单元与集成测试；协议与存储边界已收拢（见 `docs/adr/0003-identity-in-memory-store.md`）。
 - 建议：在 P2 后续任务（策略下发/审计联调）或 P3 云端接口前接入 sqlx/Redis，并补容器化集成测试；验收指标不受影响，生产部署前必须完成。
+
+## B-7 代码签名/公证凭据缺失（P10-3）
+
+- 现象：本机没有 Windows Authenticode 证书（`.pfx` 与密码）或 Apple Developer ID Application 证书、Apple ID app-specific password、Team ID；无法实际执行 macOS 签名/公证/装订或 Windows 签名。
+- 已处理：已提供 `scripts/release/sign-macos.sh` 与 `scripts/release/sign-windows.ps1`（缺少凭据时会明确报错），并在 Tauri 配置中保留 ad-hoc 签名（`signingIdentity: "-"`）；`tz-release` 含渠道灰度配置校验、稳定分桶与崩溃报告脱敏落盘；`tz-host`、`tz-host-actions`、`tz-agent` 已安装 panic hook 写脱敏崩溃报告。
+- 建议：在具备 Apple Developer 账号与 Windows 代码签名证书的发布主机上，以 CI secret 注入凭据后执行脚本；随后配置真实的更新元数据与崩溃上报端点。
+
+## B-8 F 组发布指标无法在本地完成（P10-3）
+
+- 现象：F1 crash-free 率、F2 72 小时浸泡、F3 冷启动、F4 安装包体积、F5 平台覆盖与灰度 1%→10%→50%→100% 观察需要真实签名发布包、Windows/Linux 主机/手机与多日运行；本机为单台 macOS，无 Windows VM（见 B-2）、无 Linux/手机测试设备、无可用更新服务。
+- 已处理：已提供渠道灰度配置（`deploy/release/channels.json`）、发布脚本、崩溃报告与稳定的灰度分桶函数及测试；macOS 桌面安装包体积此前已记录（P1 阶段）。
+- 建议：在发布流水线与真实设备矩阵上完成 F 组指标；在此之前不能声称 P10 完成。
