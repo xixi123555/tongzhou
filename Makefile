@@ -3,7 +3,7 @@ SHELL := /bin/bash
 
 COMPOSE := docker compose -f deploy/docker-compose.dev.yml
 
-.PHONY: help deps dev down health lint test bench acceptance proto test-e2e
+.PHONY: help deps dev down health lint test bench bench-tz acceptance proto test-e2e
 
 help:
 	@echo "remoteFuture 开发命令："
@@ -14,6 +14,7 @@ help:
 	@echo "  make test       Rust 与前端单元测试"
 	@echo "  make proto      生成并校验协议代码"
 	@echo "  make bench      运行 bench/ 下的量化指标脚本"
+	@echo "  make bench-tz   校验 TZ-Bench 任务集并按需在 VM 池并行运行"
 	@echo "  make acceptance 汇总指标生成 reports/acceptance.md"
 
 deps:
@@ -45,6 +46,9 @@ proto:
 
 bench:
 	node bench/run.mjs
+
+bench-tz:
+	node bench/tz-bench/run.mjs
 
 acceptance:
 	node scripts/acceptance.mjs

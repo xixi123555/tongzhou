@@ -13,6 +13,7 @@
 - 现象：开发机为 Apple Silicon macOS 26.6，未安装 Packer/UTM/Parallels/QEMU 可用 Windows 11 镜像，也无 Windows ISO 授权文件；无法在本机实际构建 Windows 11 测试镜像并做"重置 ≤30s、并发 ≥8 台"的验收。
 - 已尝试：检查本机虚拟化工具与镜像（无 Packer、无 Windows ISO）。本机可用 Rust `x86_64-pc-windows-gnu` target 做交叉编译检查，不能替代 VM 实测。
 - 建议：在具备 KVM/libvirt 的 Linux 主机或 Windows Hyper-V 主机上准备 Windows 11 ISO、virtio 驱动与 Packer；仓库已提供 `bench/vm/windows11.pkr.hcl`、`bench/vm/reset.sh` 与 `bench/vm/start-pool.sh` 供落地验证。该阻塞不影响 P1 的 macOS 验证路径（见 ADR-0002）。
+- 新增影响：P3-8 TZ-Bench 已提供 230 个任务、运行器与 Windows 夹具/测试站脚本，但 `P3-8-run` 需要 Windows VM 池与执行器；本机仅能完成数据集校验（skipped 指标），无法测量 B3.1/B3.6 通过率。
 
 ## B-3 Docker Hub 直连不可用（本地 P0-3/P0-5 验证环境）
 

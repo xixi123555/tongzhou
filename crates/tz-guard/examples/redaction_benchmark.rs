@@ -88,17 +88,22 @@ fn main() {
     let p95 = frame_latencies_ms[(frame_latencies_ms.len() * 95 / 100).min(frame_latencies_ms.len() - 1)];
     let recall = matched_expected as f64 / total_expected.max(1) as f64;
     let precision = matched_actual as f64 / total_actual.max(1) as f64;
-    let region_ok = samples.len() >= 500 && recall >= 0.98 && precision >= 0.90;
+    let recall_ok = samples.len() >= 500 && recall >= 0.98;
+    let precision_ok = precision >= 0.90;
     let latency_ok = p95 <= 8.0;
     println!(
-        "{{\"metric_id\":\"D4\",\"name\":\"实时打码敏感区域召回率/精确率\",\"unit\":\"ratio\",\"target\":\"recall>=0.98,precision>=0.90\",\"recall\":{recall:.4},\"precision\":{precision:.4},\"samples\":{},\"pass\":{region_ok}}}",
+        "{{\"metric_id\":\"D4\",\"name\":\"打码敏感区域召回率\",\"unit\":\"ratio\",\"target\":\">=0.98\",\"value\":{recall:.4},\"precision\":{precision:.4},\"samples\":{},\"pass\":{recall_ok}}}",
+        samples.len()
+    );
+    println!(
+        "{{\"metric_id\":\"D4-precision\",\"name\":\"打码敏感区域精确率\",\"unit\":\"ratio\",\"target\":\">=0.90\",\"value\":{precision:.4},\"samples\":{},\"pass\":{precision_ok}}}",
         samples.len()
     );
     println!(
         "{{\"metric_id\":\"D4-latency\",\"name\":\"打码额外延迟 p95（1280x720 I420）\",\"unit\":\"ms\",\"target\":\"<=8\",\"value\":{p95:.4},\"samples\":{},\"pass\":{latency_ok}}}",
         frame_latencies_ms.len()
     );
-    if !(region_ok && latency_ok) {
+    if !(recall_ok && precision_ok && latency_ok) {
         std::process::exit(1);
     }
 }

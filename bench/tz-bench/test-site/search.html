@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>本地搜索</title>
+  </head>
+  <body>
+    <h1>本地搜索</h1>
+    <form method="get" action="search.html">
+      <input name="q" aria-label="搜索关键词" placeholder="输入关键词" />
+      <button type="submit">搜索</button>
+    </form>
+    <p id="result"></p>
+    <script>
+      const q = new URLSearchParams(location.search).get('q');
+      if (q) {
+        document.title = `搜索结果：${q}`;
+        document.getElementById('result').textContent = `找到 1 条关于「${q}」的结果：打印机驱动下载指引`;
+      }
+    </script>
+  </body>
+</html>

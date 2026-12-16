@@ -13,7 +13,7 @@ remoteFuture（内部代号 **同舟 / TZ**）是一个下一代 AI 远程协同
 | P0 | 工程基础 | 完成（P0-6 Windows VM 环境受阻，见 docs/blockers.md） |
 | P1 | 远程核心 | 进行中（macOS 端到端已打通，Windows/移动端与身份服务待补齐） |
 | P2 | 安全底座 | 进行中（审计链、策略引擎、风险分级、打码、急停核心已落地；授权卡片/真实 OCR 数据集/热键与端到端联调待补） |
-| P3 | AI 执行层 | 进行中（语义观测/快照、动作引擎、REST/gRPC 网关、MCP Server、TS/Python SDK 与参考 Agent 已落地；原生无障碍/OCR、真实主机动作桥与 TZ-Bench 待做） |
+| P3 | AI 执行层 | 进行中（语义观测/快照、动作引擎、REST/gRPC 网关、MCP Server、TS/Python SDK、参考 Agent、TZ-Bench 任务集与运行器已落地；原生无障碍/OCR、真实主机动作桥、VM 池执行与部分验收项待做） |
 | P4–P10 | 人机协同、异步回放、家庭反诈、经验沉淀、语义传输、多设备、多平台发布 | 待开始 |
 
 ## 仓库结构
@@ -41,8 +41,9 @@ make dev         # 启动 Postgres/Redis/NATS/MinIO/coturn/Prometheus/Grafana/OT
 make lint        # cargo fmt + clippy + eslint + typecheck
 make test        # cargo test + 前端单元测试
 make proto       # buf lint + 生成三种语言代码
-make bench       # 量化指标脚本
-make acceptance  # 汇总 reports/acceptance.md
+make bench       # 运行本机可自动化指标并写入 reports/bench-results.jsonl
+make bench-tz    # 校验 TZ-Bench 任务集（配置 TZ_BENCH_EXECUTOR 后可在 VM 池并行执行）
+make acceptance  # 汇总第 10 章验收项，生成 reports/acceptance.md
 ```
 
 ## 远程会话快速开始（P1）
@@ -89,6 +90,7 @@ cargo run -p tz-mcp-server
 cargo run --release -p tz-guard --example policy_latency
 cargo run --release -p tz-guard --example risk_benchmark
 cargo run --release -p tz-guard --example redaction_benchmark
+node bench/tz-bench/run.mjs --validate-only
 ```
 
 说明：网关当前为开发占位后端，真实 AI 操作电脑的端到端链路需等待被控端动作桥接；详细接口见 [docs/api/gateway.md](docs/api/gateway.md) 与 [docs/api/gateway.openapi.yaml](docs/api/gateway.openapi.yaml)。
