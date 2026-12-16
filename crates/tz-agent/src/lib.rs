@@ -19,11 +19,13 @@ pub struct AgentConfig {
     pub model: Option<String>,
     pub max_tokens: Option<u32>,
     pub temperature: Option<f32>,
+    /// 已知会话 ID（可选）；否则从 tz_start_session 的工具结果中提取。
+    pub session_id: Option<String>,
 }
 
 impl Default for AgentConfig {
     fn default() -> Self {
-        Self { max_steps: 20, model: None, max_tokens: Some(2048), temperature: Some(0.0) }
+        Self { max_steps: 20, model: None, max_tokens: Some(2048), temperature: Some(0.0), session_id: None }
     }
 }
 
@@ -57,6 +59,18 @@ pub enum AgentError {
     Toolbox(String),
 }
 
+fn tool_result_is_failure(result: &str) -> bool {
+    if result.starts_with("工具调用失败") {
+        return true;
+    }
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(result) else { return false };
+    let status = value
+        .get("status")
+        .and_then(serde_json::Value::as_str)
+        .or_else(|| value.pointer("/result/status").and_then(serde_json::Value::as_str));
+    matches!(status, Some(status) if status.starts_with("ACT_STATUS_") && status != "ACT_STATUS_OK")
+}
+
 /// 参考 Agent。
 pub struct Agent {
     llm: Arc<dyn LlmProvider>,
@@ -70,10 +84,13 @@ impl Agent {
     }
 
     pub fn system_prompt() -> &'static str {
-        "你是 remoteFuture 的电脑操作助手。必须先调用 observe 查看当前界面，再按步骤调用动作工具；\
-         每次动作后检查返回的观测与审计结果，失败时调整策略而不是重复同一动作。\
-         任务完成或确认无法完成后调用 finish，并用简洁中文说明结果。不要臆造未看到的界面元素；\
-         只使用 observe 返回的元素 ref，界面变化后重新 observe。"
+        "你是 remoteFuture 的电脑操作助手。若工具列表包含 tz_start_session，请先调用它开始会话，\
+         记住返回的 sessionId，并在后续所有工具参数中携带同一个 sessionId；任务结束前尽量调用 tz_end_session。\
+         每次动作前先调用 tz_observe 查看当前界面；只使用 tz_observe 返回的 snapshot_id 与元素 ref，\
+         界面变化后重新 tz_observe。使用 tz_act 执行动作并检查返回的审计与状态；\
+         遇到 STALE_REF 时重新观测并按 suggestions 更新引用；遇到验证码/登录/需要用户决定时调用 tz_request_handoff。\
+         工具连续失败两次会请求人工接管，你也可以在确认无法完成时调用 finish 并说明原因。\
+         不要臆造未看到的界面元素；任务完成时调用 finish，用简洁中文说明结果。"
     }
 
     fn finish_tool() -> ToolDefinition {
@@ -101,6 +118,15 @@ impl Agent {
             ChatMessage::system(Self::system_prompt()),
             ChatMessage::user(format!("任务：{instruction}\n当前时间：{}", now_ms())),
         ];
+        let handoff_tool = if tools.iter().any(|tool| tool.name == "tz_request_handoff") {
+            Some("tz_request_handoff")
+        } else if tools.iter().any(|tool| tool.name == "handoff") {
+            Some("handoff")
+        } else {
+            None
+        };
+        let mut session_id = self.config.session_id.clone();
+        let mut consecutive_failures = 0u32;
         let mut steps = Vec::new();
         for step in 1..=self.config.max_steps {
             let request = LlmRequest {
@@ -151,12 +177,49 @@ impl Agent {
                     messages.push(ChatMessage::tool_result(call.id.clone(), call.name.clone(), "已结束任务"));
                     continue;
                 }
-                let result = match self.toolbox.call_tool(&call.name, &call.arguments) {
-                    Ok(result) => result,
+                let call_result = self.toolbox.call_tool(&call.name, &call.arguments);
+                let failed = match &call_result {
+                    Ok(result) => tool_result_is_failure(result),
+                    Err(_) => true,
+                };
+                let result = match call_result {
+                    Ok(result) => {
+                        if call.name == "tz_start_session" || call.name == "start_session" {
+                            if let Ok(value) = serde_json::from_str::<serde_json::Value>(&result) {
+                                if let Some(found) =
+                                    value.get("sessionId").and_then(serde_json::Value::as_str)
+                                {
+                                    session_id = Some(found.to_owned());
+                                }
+                            }
+                        }
+                        result
+                    }
                     Err(error) => format!("工具调用失败：{error}"),
                 };
                 results.push(result.clone());
                 messages.push(ChatMessage::tool_result(call.id.clone(), call.name.clone(), result));
+                if failed && !call.name.contains("handoff") {
+                    consecutive_failures += 1;
+                } else if !failed {
+                    consecutive_failures = 0;
+                }
+                if consecutive_failures >= 2 && !finished.is_some() {
+                    if let Some(handoff_tool) = handoff_tool {
+                        let handoff_args = json!({
+                            "sessionId": session_id.clone().unwrap_or_default(),
+                            "reason": "tool_failures",
+                            "message": "连续两次工具执行失败，请人工接管",
+                            "taskId": "agent"
+                        });
+                        let handoff_result = match self.toolbox.call_tool(handoff_tool, &handoff_args) {
+                            Ok(result) => result,
+                            Err(error) => format!("请求接管失败：{error}"),
+                        };
+                        results.push(format!("已请求人工接管：{handoff_result}"));
+                        finished = Some(("连续两次工具执行失败，已请求人工接管".into(), false));
+                    }
+                }
             }
             steps.push(AgentStep {
                 step,
@@ -228,6 +291,14 @@ mod tests {
                     Ok("[window w1 \"打印机\" focused]\n  [e1 button \"添加打印机\" @0.5,0.2]".into())
                 }
                 "act" => Ok("{\"status\":\"OK\",\"audit_record_id\":\"aud-1\"}".into()),
+                "tz_start_session" => Ok("{\"sessionId\":\"s-test\",\"deviceId\":\"local\"}".into()),
+                "tz_observe" => {
+                    Ok("[window w1 \"打印机\" focused]\n  [e1 button \"添加打印机\" @0.5,0.2]".into())
+                }
+                "tz_act" => {
+                    Ok("{\"result\":{\"status\":\"ACT_STATUS_OK\",\"auditRecordId\":\"aud-1\"}}".into())
+                }
+                "tz_request_handoff" => Ok("{\"accepted\":true}".into()),
                 other => Err(format!("未知工具 {other}")),
             }
         }
@@ -298,6 +369,70 @@ mod tests {
         assert!(requests[0].messages[1].content.starts_with("任务：帮我添加打印机\n当前时间："));
         assert!(requests[0].tools.iter().any(|tool| tool.name == "finish"));
         assert!(requests[2].messages.iter().any(|message| message.role == Role::Tool));
+    }
+
+    #[tokio::test]
+    async fn agent_requests_handoff_after_two_failures() {
+        struct FailingToolbox {
+            calls: Vec<(String, Value)>,
+        }
+        impl AgentToolbox for FailingToolbox {
+            fn tools(&self) -> Vec<ToolDefinition> {
+                vec![
+                    ToolDefinition {
+                        name: "tz_start_session".into(),
+                        description: "开始会话".into(),
+                        parameters: json!({"type":"object","properties":{}}),
+                    },
+                    ToolDefinition {
+                        name: "tz_act".into(),
+                        description: "执行动作".into(),
+                        parameters: json!({"type":"object","properties":{}}),
+                    },
+                    ToolDefinition {
+                        name: "tz_request_handoff".into(),
+                        description: "请求接管".into(),
+                        parameters: json!({"type":"object","properties":{}}),
+                    },
+                ]
+            }
+            fn call_tool(&mut self, name: &str, arguments: &Value) -> Result<String, String> {
+                self.calls.push((name.to_owned(), arguments.clone()));
+                match name {
+                    "tz_start_session" => Ok("{\"sessionId\":\"s-test\"}".into()),
+                    "tz_act" => Err("动作执行失败".into()),
+                    "tz_request_handoff" => Ok("{\"accepted\":true}".into()),
+                    other => Err(format!("未知工具 {other}")),
+                }
+            }
+        }
+        let llm = Arc::new(ScriptedLlm {
+            responses: Mutex::new(VecDeque::from(vec![
+                LlmResponse {
+                    content: String::new(),
+                    tool_calls: vec![tool_call("c1", "tz_start_session", json!({}))],
+                    finish_reason: "tool_calls".into(),
+                },
+                LlmResponse {
+                    content: String::new(),
+                    tool_calls: vec![tool_call("c2", "tz_act", json!({"sessionId":"s-test"}))],
+                    finish_reason: "tool_calls".into(),
+                },
+                LlmResponse {
+                    content: String::new(),
+                    tool_calls: vec![tool_call("c3", "tz_act", json!({"sessionId":"s-test"}))],
+                    finish_reason: "tool_calls".into(),
+                },
+            ])),
+            requests: Mutex::new(Vec::new()),
+        });
+        let mut agent =
+            Agent::new(llm, Box::new(FailingToolbox { calls: Vec::new() }), AgentConfig::default());
+        let outcome = agent.run("执行测试").await.expect("运行失败");
+        assert!(!outcome.success);
+        assert!(outcome.summary.contains("已请求人工接管"));
+        assert_eq!(outcome.steps.len(), 3);
+        assert!(outcome.steps[2].tool_results.iter().any(|result| result.contains("已请求人工接管")));
     }
 
     #[tokio::test]

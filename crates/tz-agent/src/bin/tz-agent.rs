@@ -7,6 +7,7 @@
 //! - `ANTHROPIC_API_KEY`：Anthropic 密钥
 //! - `TZ_MCP_COMMAND`：MCP Server 可执行文件（默认 `tz-mcp-server`），`TZ_MCP_ARGS` 可选空白分隔参数
 //! - `TZ_AGENT_MAX_STEPS`：最大步数（默认 20）
+//! - `TZ_AGENT_SESSION_ID`：可选已知会话 ID（通常由 Agent 调用 tz_start_session 后自动提取）
 //! - 指令来自第一个命令行参数或 `TZ_AGENT_INSTRUCTION`
 
 use std::sync::Arc;
@@ -64,7 +65,12 @@ async fn main() {
     };
     let max_steps =
         std::env::var("TZ_AGENT_MAX_STEPS").ok().and_then(|value| value.parse::<u32>().ok()).unwrap_or(20);
-    let config = AgentConfig { max_steps, model: Some(model.clone()), ..AgentConfig::default() };
+    let config = AgentConfig {
+        max_steps,
+        model: Some(model.clone()),
+        session_id: std::env::var("TZ_AGENT_SESSION_ID").ok().filter(|value| !value.is_empty()),
+        ..AgentConfig::default()
+    };
     let mut agent = Agent::new(llm, Box::new(toolbox), config);
     match agent.run(&instruction).await {
         Ok(outcome) => {
