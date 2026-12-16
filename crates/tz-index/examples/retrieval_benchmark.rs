@@ -56,7 +56,7 @@ fn main() {
     let retrieval_ok = samples >= 100 && top3 >= 0.85;
     let latency_ok = p95 <= 1000.0;
     println!(
-        "{{\"metric_id\":\"P9-1\",\"name\":\"跨设备文件语义检索 Top-3 命中率\",\"unit\":\"ratio\",\"target\":\">=0.85\",\"value\":{top3:.4},\"top1\":{top1:.4},\"samples\":{samples},\"pass\":{retrieval_ok}}}"
+        "{{\"metric_id\":\"E5.1\",\"name\":\"跨设备文件语义检索 Top-3 命中率\",\"unit\":\"ratio\",\"target\":\">=0.85\",\"value\":{top3:.4},\"top1\":{top1:.4},\"samples\":{samples},\"pass\":{retrieval_ok}}}"
     );
     println!(
         "{{\"metric_id\":\"P9-1-latency\",\"name\":\"跨设备文件检索 p95\",\"unit\":\"ms\",\"target\":\"<=1000\",\"value\":{p95:.4},\"samples\":{samples},\"pass\":{latency_ok}}}"
