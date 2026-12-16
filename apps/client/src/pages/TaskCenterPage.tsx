@@ -9,9 +9,14 @@ import type { TaskDetail } from '../lib/tasks';
 export interface TaskCenterPageProps {
   baseUrl?: string;
   onBack?: () => void;
+  onOpenReplay?: (taskId: string) => void;
 }
 
-export function TaskCenterPage({ baseUrl = defaultOrchestratorUrl(), onBack }: TaskCenterPageProps) {
+export function TaskCenterPage({
+  baseUrl = defaultOrchestratorUrl(),
+  onBack,
+  onOpenReplay,
+}: TaskCenterPageProps) {
   const [tasks, setTasks] = useState<AsyncTaskSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -99,7 +104,7 @@ export function TaskCenterPage({ baseUrl = defaultOrchestratorUrl(), onBack }: T
             {t('tasks.loading')}
           </p>
         ) : (
-          <TaskCenter tasks={tasks} onOpenTask={(id) => void openTask(id)} />
+          <TaskCenter tasks={tasks} onOpenTask={(id) => void openTask(id)} onOpenReplay={onOpenReplay} />
         )}
 
         {detail && (

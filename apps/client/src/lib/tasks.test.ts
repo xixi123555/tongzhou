@@ -2,9 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   cancelTask,
   fetchTask,
+  fetchTaskReplay,
   fetchTasks,
   normalizeTask,
   normalizeTaskDetail,
+  normalizeTaskReplay,
   taskStatusToUi,
 } from './tasks';
 
@@ -108,6 +110,37 @@ describe('tasks API adapter', () => {
       method: 'POST',
       headers: { Accept: 'application/json' },
     });
+  });
+
+  it('normalizes and fetches a task replay', async () => {
+    const payload = {
+      replay: {
+        taskTitle: '修打印机',
+        totalDurationSec: 42.5,
+        auditValid: true,
+        steps: [
+          { id: 'step-1', atSec: 1.5, intent: '打开设置', auditRecordId: 'aud-1' },
+          { intent: '完成', atSec: 40 },
+        ],
+      },
+    };
+    expect(normalizeTaskReplay(payload.replay)).toMatchObject({
+      taskTitle: '修打印机',
+      totalDurationSec: 42.5,
+      auditValid: true,
+    });
+    expect(normalizeTaskReplay(payload.replay)?.steps[1]?.id).toBe('step-2');
+    expect(normalizeTaskReplay(null)).toBeNull();
+    const fetchImpl = vi.fn(
+      async () => new Response(JSON.stringify(payload), { status: 200 }),
+    ) as unknown as typeof fetch;
+    const replay = await fetchTaskReplay('t1', 'http://x', fetchImpl);
+    expect(replay.steps).toHaveLength(2);
+    expect(fetchImpl).toHaveBeenCalledWith('http://x/v1/tasks/t1/replay', {
+      headers: { Accept: 'application/json' },
+    });
+    const missing = vi.fn(async () => new Response('missing', { status: 404 })) as unknown as typeof fetch;
+    await expect(fetchTaskReplay('t1', 'http://x', missing)).rejects.toThrow('HTTP 404');
   });
 
   it('throws on non-2xx', async () => {

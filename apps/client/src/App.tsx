@@ -5,6 +5,7 @@ import { SessionPage } from './pages/SessionPage';
 import { TaskCenterPage } from './pages/TaskCenterPage';
 import { ParentHelpPage } from './pages/ParentHelpPage';
 import { ApprovalInboxPage } from './pages/ApprovalInboxPage';
+import { ReplayPage } from './pages/ReplayPage';
 import { resolveSignalUrl } from './lib/signalUrl';
 import { useAppStore } from './store';
 
@@ -18,7 +19,8 @@ export function App() {
   const signalUrlSetting = useAppStore((state) => state.signalUrl);
   const [connection, setConnection] = useState<ActiveConnection | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [view, setView] = useState<'home' | 'tasks' | 'parent' | 'approvals'>('home');
+  const [view, setView] = useState<'home' | 'tasks' | 'parent' | 'approvals' | 'replay'>('home');
+  const [replayTaskId, setReplayTaskId] = useState<string | null>(null);
   const signalUrl = resolveSignalUrl(signalUrlSetting);
 
   if (connection) {
@@ -35,7 +37,19 @@ export function App() {
   }
 
   if (view === 'tasks') {
-    return <TaskCenterPage onBack={() => setView('home')} />;
+    return (
+      <TaskCenterPage
+        onBack={() => setView('home')}
+        onOpenReplay={(taskId) => {
+          setReplayTaskId(taskId);
+          setView('replay');
+        }}
+      />
+    );
+  }
+
+  if (view === 'replay' && replayTaskId) {
+    return <ReplayPage taskId={replayTaskId} onBack={() => setView('tasks')} />;
   }
 
   if (view === 'parent') {

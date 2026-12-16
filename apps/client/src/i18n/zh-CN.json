@@ -93,5 +93,10 @@
   "approvals.empty": "暂时没有待审批的请求",
   "approvals.resolved": "已处理审批 {id}",
   "approvals.verify": "验证身份",
-  "approvals.enableNotifications": "开启通知"
+  "approvals.enableNotifications": "开启通知",
+  "replay.title": "任务回放",
+  "replay.back": "返回任务中心",
+  "replay.refresh": "刷新",
+  "replay.loading": "正在加载回放…",
+  "replay.loadFailed": "回放加载失败"
 }

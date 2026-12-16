@@ -135,3 +135,84 @@ export async function fetchTasks(
     .map(normalizeTask)
     .filter((task): task is AsyncTaskSummary => task !== null);
 }
+
+export interface TaskReplayStep {
+  id: string;
+  atSec: number;
+  intent: string;
+  screenshotUrl?: string;
+  auditRecordId?: string;
+  auditRecordSummary?: string;
+}
+
+export interface TaskReplay {
+  taskTitle: string;
+  totalDurationSec: number;
+  auditValid: boolean;
+  steps: TaskReplayStep[];
+  videoUrl?: string;
+}
+
+interface WireReplayStep {
+  id?: unknown;
+  atSec?: unknown;
+  intent?: unknown;
+  screenshotUrl?: unknown;
+  auditRecordId?: unknown;
+  auditRecordSummary?: unknown;
+}
+
+interface WireReplay {
+  taskTitle?: unknown;
+  totalDurationSec?: unknown;
+  auditValid?: unknown;
+  steps?: unknown;
+  videoUrl?: unknown;
+}
+
+/** 把 proto JSON 的回放响应转换为前端 ReplayPayload 结构。 */
+export function normalizeTaskReplay(raw: unknown): TaskReplay | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const replay = raw as WireReplay;
+  const steps = Array.isArray(replay.steps) ? (replay.steps as WireReplayStep[]) : [];
+  if (typeof replay.taskTitle !== 'string' || !replay.taskTitle) return null;
+  const total = Number(replay.totalDurationSec ?? 0);
+  return {
+    taskTitle: replay.taskTitle,
+    totalDurationSec: Number.isFinite(total) ? total : 0,
+    auditValid: replay.auditValid === true,
+    steps: steps
+      .map((step, index): TaskReplayStep | null => {
+        if (!step || typeof step !== 'object') return null;
+        return {
+          id: typeof step.id === 'string' && step.id ? step.id : `step-${index + 1}`,
+          atSec: Number(step.atSec ?? 0),
+          intent: typeof step.intent === 'string' ? step.intent : '',
+          screenshotUrl:
+            typeof step.screenshotUrl === 'string' && step.screenshotUrl ? step.screenshotUrl : undefined,
+          auditRecordId: typeof step.auditRecordId === 'string' ? step.auditRecordId : undefined,
+          auditRecordSummary:
+            typeof step.auditRecordSummary === 'string' ? step.auditRecordSummary : undefined,
+        };
+      })
+      .filter((step): step is TaskReplayStep => step !== null),
+    videoUrl: typeof replay.videoUrl === 'string' && replay.videoUrl ? replay.videoUrl : undefined,
+  };
+}
+
+/** 读取任务回放；不存在时抛出 HTTP 404。 */
+export async function fetchTaskReplay(
+  taskId: string,
+  baseUrl = defaultOrchestratorUrl(),
+  fetchImpl: typeof fetch = fetch,
+): Promise<TaskReplay> {
+  const response = await fetchImpl(
+    `${baseUrl.replace(/\/$/, '')}/v1/tasks/${encodeURIComponent(taskId)}/replay`,
+    { headers: { Accept: 'application/json' } },
+  );
+  if (!response.ok) throw new Error(`回放服务返回 HTTP ${response.status}`);
+  const body = (await response.json()) as { replay?: unknown };
+  const replay = normalizeTaskReplay(body.replay);
+  if (!replay) throw new Error('回放响应无效');
+  return replay;
+}

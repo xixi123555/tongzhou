@@ -93,5 +93,10 @@
   "approvals.empty": "No approvals are waiting",
   "approvals.resolved": "Approval {id} resolved",
   "approvals.verify": "Verify identity",
-  "approvals.enableNotifications": "Enable notifications"
+  "approvals.enableNotifications": "Enable notifications",
+  "replay.title": "Task replay",
+  "replay.back": "Back to tasks",
+  "replay.refresh": "Refresh",
+  "replay.loading": "Loading replay…",
+  "replay.loadFailed": "Could not load replay"
 }
