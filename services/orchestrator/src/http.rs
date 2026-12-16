@@ -10,16 +10,19 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use prost::Message;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use tower_http::cors::CorsLayer;
 use tz_types::protojson::{json_to_message, message_to_json};
 use tz_types::tz::task::v1::{
-    CancelTaskResponse, CreateTaskRequest, CreateTaskResponse, GetTaskResponse, ListTasksResponse,
+    CancelTaskResponse, CreateTaskRequest, CreateTaskResponse, GetTaskReplayResponse, GetTaskResponse,
+    ListTasksResponse, PutTaskReplayRequest, TaskReplay,
 };
 
 #[derive(Clone)]
 struct ApiState {
     orchestrator: Arc<Mutex<TaskOrchestrator>>,
+    replays: Arc<Mutex<HashMap<String, TaskReplay>>>,
 }
 
 struct ApiError {
@@ -75,12 +78,16 @@ fn decode<M: Message + Default>(full_name: &str, value: Value) -> Result<M, ApiE
 }
 
 pub fn http_router(orchestrator: TaskOrchestrator) -> Router {
-    let state = ApiState { orchestrator: Arc::new(Mutex::new(orchestrator)) };
+    let state = ApiState {
+        orchestrator: Arc::new(Mutex::new(orchestrator)),
+        replays: Arc::new(Mutex::new(HashMap::new())),
+    };
     Router::new()
         .route("/healthz", get(healthz))
         .route("/v1/tasks", get(list_tasks).post(create_task))
         .route("/v1/tasks/{task_id}", get(get_task))
         .route("/v1/tasks/{task_id}/cancel", post(cancel_task))
+        .route("/v1/tasks/{task_id}/replay", get(get_task_replay).post(put_task_replay))
         .layer(CorsLayer::permissive())
         .with_state(state)
 }
@@ -129,6 +136,48 @@ async fn get_task(State(state): State<ApiState>, Path(task_id): Path<String>) ->
     };
     let response = GetTaskResponse { task: Some(task) };
     encode("tz.task.v1.GetTaskResponse", &response).map(IntoResponse::into_response)
+}
+
+async fn get_task_replay(
+    State(state): State<ApiState>,
+    Path(task_id): Path<String>,
+) -> Result<Response, ApiError> {
+    let replay =
+        state.replays.lock().map_err(|_| ApiError::internal("回放存储锁中毒"))?.get(&task_id).cloned();
+    let Some(replay) = replay else {
+        return Err(ApiError::not_found(format!("任务回放不存在：{task_id}")));
+    };
+    encode("tz.task.v1.GetTaskReplayResponse", &GetTaskReplayResponse { replay: Some(replay) })
+        .map(IntoResponse::into_response)
+}
+
+async fn put_task_replay(
+    State(state): State<ApiState>,
+    Path(task_id): Path<String>,
+    Json(body): Json<Value>,
+) -> Result<Response, ApiError> {
+    let mut request: PutTaskReplayRequest = decode("tz.task.v1.PutTaskReplayRequest", body)?;
+    if !request.task_id.is_empty() && request.task_id != task_id {
+        return Err(ApiError::bad_request("路径与任务 ID 不一致"));
+    }
+    request.task_id = task_id.clone();
+    {
+        let orchestrator = state.orchestrator.lock().map_err(|_| ApiError::internal("编排器状态锁中毒"))?;
+        if orchestrator.task(&task_id).is_none() {
+            return Err(ApiError::not_found(format!("任务不存在：{task_id}")));
+        }
+    }
+    let replay = request.replay.ok_or_else(|| ApiError::bad_request("缺少 replay"))?;
+    if replay.steps.is_empty() {
+        return Err(ApiError::bad_request("回放至少需要一个步骤"));
+    }
+    state
+        .replays
+        .lock()
+        .map_err(|_| ApiError::internal("回放存储锁中毒"))?
+        .insert(task_id.clone(), replay.clone());
+    encode("tz.task.v1.GetTaskReplayResponse", &GetTaskReplayResponse { replay: Some(replay) })
+        .map(IntoResponse::into_response)
 }
 
 async fn cancel_task(
@@ -209,5 +258,63 @@ mod tests {
             .expect("请求失败");
         assert_eq!(invalid.status(), 400);
         server.abort();
+    }
+
+    #[tokio::test]
+    async fn replay_upload_get_and_not_found() {
+        let (base, _server) = spawn().await;
+        let client = reqwest::Client::new();
+        let created = client
+            .post(format!("{base}/v1/tasks"))
+            .json(&json!({"hostDeviceId":"dev-1","instruction":"修复打印机"}))
+            .send()
+            .await
+            .expect("请求失败")
+            .json::<Value>()
+            .await
+            .expect("解析失败");
+        let task_id = created["task"]["taskId"].as_str().expect("缺少 taskId").to_owned();
+        let missing = client.get(format!("{base}/v1/tasks/{task_id}/replay")).send().await.expect("请求失败");
+        assert_eq!(missing.status(), 404);
+        let payload = json!({
+            "taskId": task_id,
+            "replay": {
+                "taskTitle": "修复打印机",
+                "totalDurationSec": 42.5,
+                "auditValid": true,
+                "steps": [{
+                    "id": "step-1",
+                    "atSec": 1.5,
+                    "intent": "点击设置",
+                    "screenshotUrl": "data:image/png;base64,iVBORw0KGgo=",
+                    "auditRecordId": "aud-1",
+                    "auditRecordSummary": "ALLOW"
+                }]
+            }
+        });
+        let uploaded = client
+            .post(format!("{base}/v1/tasks/{task_id}/replay"))
+            .json(&payload)
+            .send()
+            .await
+            .expect("请求失败");
+        assert_eq!(uploaded.status(), 200);
+        let fetched = client
+            .get(format!("{base}/v1/tasks/{task_id}/replay"))
+            .send()
+            .await
+            .expect("请求失败")
+            .json::<Value>()
+            .await
+            .expect("解析失败");
+        assert_eq!(fetched["replay"]["taskTitle"], "修复打印机");
+        assert_eq!(fetched["replay"]["steps"][0]["intent"], "点击设置");
+        let empty_steps = client
+            .post(format!("{base}/v1/tasks/{task_id}/replay"))
+            .json(&json!({"replay":{"taskTitle":"空","steps":[]}}))
+            .send()
+            .await
+            .expect("请求失败");
+        assert_eq!(empty_steps.status(), 400);
     }
 }

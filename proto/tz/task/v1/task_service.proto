@@ -48,6 +48,41 @@ message CancelTaskResponse {
   Task task = 1;
 }
 
+
+// 回放步骤（P5-2/P5-3）；与前端 ReplayViewer 字段对应。
+message ReplayStep {
+  string id = 1;
+  double at_sec = 2;
+  string intent = 3;
+  string screenshot_url = 4;
+  string audit_record_id = 5;
+  string audit_record_summary = 6;
+}
+
+// 任务摘要回放。
+message TaskReplay {
+  string task_title = 1;
+  double total_duration_sec = 2;
+  bool audit_valid = 3;
+  repeated ReplayStep steps = 4;
+  string video_url = 5;
+}
+
+// 写入任务回放（由录制/编排流程上传）。
+message PutTaskReplayRequest {
+  string task_id = 1;
+  TaskReplay replay = 2;
+}
+
+// 查询任务回放。
+message GetTaskReplayRequest {
+  string task_id = 1;
+}
+
+message GetTaskReplayResponse {
+  TaskReplay replay = 1;
+}
+
 // 异步任务服务（REST 网关提供等价 JSON 端点）。
 service TaskService {
   rpc CreateTask(CreateTaskRequest) returns (CreateTaskResponse);

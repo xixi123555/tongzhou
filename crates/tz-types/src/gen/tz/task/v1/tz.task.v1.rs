@@ -129,5 +129,54 @@ pub struct CancelTaskResponse {
     #[prost(message, optional, tag = "1")]
     pub task: ::core::option::Option<Task>,
 }
+/// 回放步骤（P5-2/P5-3）；与前端 ReplayViewer 字段对应。
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ReplayStep {
+    #[prost(string, tag = "1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(double, tag = "2")]
+    pub at_sec: f64,
+    #[prost(string, tag = "3")]
+    pub intent: ::prost::alloc::string::String,
+    #[prost(string, tag = "4")]
+    pub screenshot_url: ::prost::alloc::string::String,
+    #[prost(string, tag = "5")]
+    pub audit_record_id: ::prost::alloc::string::String,
+    #[prost(string, tag = "6")]
+    pub audit_record_summary: ::prost::alloc::string::String,
+}
+/// 任务摘要回放。
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct TaskReplay {
+    #[prost(string, tag = "1")]
+    pub task_title: ::prost::alloc::string::String,
+    #[prost(double, tag = "2")]
+    pub total_duration_sec: f64,
+    #[prost(bool, tag = "3")]
+    pub audit_valid: bool,
+    #[prost(message, repeated, tag = "4")]
+    pub steps: ::prost::alloc::vec::Vec<ReplayStep>,
+    #[prost(string, tag = "5")]
+    pub video_url: ::prost::alloc::string::String,
+}
+/// 写入任务回放（由录制/编排流程上传）。
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct PutTaskReplayRequest {
+    #[prost(string, tag = "1")]
+    pub task_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag = "2")]
+    pub replay: ::core::option::Option<TaskReplay>,
+}
+/// 查询任务回放。
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetTaskReplayRequest {
+    #[prost(string, tag = "1")]
+    pub task_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetTaskReplayResponse {
+    #[prost(message, optional, tag = "1")]
+    pub replay: ::core::option::Option<TaskReplay>,
+}
 include!("tz.task.v1.tonic.rs");
 // @@protoc_insertion_point(module)

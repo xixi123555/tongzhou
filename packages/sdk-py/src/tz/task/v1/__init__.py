@@ -117,6 +117,49 @@ class CancelTaskResponse(betterproto.Message):
     task: "Task" = betterproto.message_field(1)
 
 
+@dataclass(eq=False, repr=False)
+class ReplayStep(betterproto.Message):
+    """回放步骤（P5-2/P5-3）；与前端 ReplayViewer 字段对应。"""
+
+    id: str = betterproto.string_field(1)
+    at_sec: float = betterproto.double_field(2)
+    intent: str = betterproto.string_field(3)
+    screenshot_url: str = betterproto.string_field(4)
+    audit_record_id: str = betterproto.string_field(5)
+    audit_record_summary: str = betterproto.string_field(6)
+
+
+@dataclass(eq=False, repr=False)
+class TaskReplay(betterproto.Message):
+    """任务摘要回放。"""
+
+    task_title: str = betterproto.string_field(1)
+    total_duration_sec: float = betterproto.double_field(2)
+    audit_valid: bool = betterproto.bool_field(3)
+    steps: List["ReplayStep"] = betterproto.message_field(4)
+    video_url: str = betterproto.string_field(5)
+
+
+@dataclass(eq=False, repr=False)
+class PutTaskReplayRequest(betterproto.Message):
+    """写入任务回放（由录制/编排流程上传）。"""
+
+    task_id: str = betterproto.string_field(1)
+    replay: "TaskReplay" = betterproto.message_field(2)
+
+
+@dataclass(eq=False, repr=False)
+class GetTaskReplayRequest(betterproto.Message):
+    """查询任务回放。"""
+
+    task_id: str = betterproto.string_field(1)
+
+
+@dataclass(eq=False, repr=False)
+class GetTaskReplayResponse(betterproto.Message):
+    replay: "TaskReplay" = betterproto.message_field(1)
+
+
 class TaskServiceStub(betterproto.ServiceStub):
     async def create_task(
         self,

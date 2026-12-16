@@ -57,6 +57,40 @@ export interface CancelTaskResponse {
   task: Task | undefined;
 }
 
+/** 回放步骤（P5-2/P5-3）；与前端 ReplayViewer 字段对应。 */
+export interface ReplayStep {
+  id: string;
+  atSec: number;
+  intent: string;
+  screenshotUrl: string;
+  auditRecordId: string;
+  auditRecordSummary: string;
+}
+
+/** 任务摘要回放。 */
+export interface TaskReplay {
+  taskTitle: string;
+  totalDurationSec: number;
+  auditValid: boolean;
+  steps: ReplayStep[];
+  videoUrl: string;
+}
+
+/** 写入任务回放（由录制/编排流程上传）。 */
+export interface PutTaskReplayRequest {
+  taskId: string;
+  replay: TaskReplay | undefined;
+}
+
+/** 查询任务回放。 */
+export interface GetTaskReplayRequest {
+  taskId: string;
+}
+
+export interface GetTaskReplayResponse {
+  replay: TaskReplay | undefined;
+}
+
 function createBaseCreateTaskRequest(): CreateTaskRequest {
   return { taskId: "", hostDeviceId: "", instruction: "", grantId: "", deadlineTsMs: 0 };
 }
@@ -671,6 +705,557 @@ export const CancelTaskResponse: MessageFns<CancelTaskResponse> = {
     return message;
   },
 };
+
+function createBaseReplayStep(): ReplayStep {
+  return { id: "", atSec: 0, intent: "", screenshotUrl: "", auditRecordId: "", auditRecordSummary: "" };
+}
+
+export const ReplayStep: MessageFns<ReplayStep> = {
+  encode(message: ReplayStep, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.id !== "") {
+      writer.uint32(10).string(message.id);
+    }
+    if (message.atSec !== 0) {
+      writer.uint32(17).double(message.atSec);
+    }
+    if (message.intent !== "") {
+      writer.uint32(26).string(message.intent);
+    }
+    if (message.screenshotUrl !== "") {
+      writer.uint32(34).string(message.screenshotUrl);
+    }
+    if (message.auditRecordId !== "") {
+      writer.uint32(42).string(message.auditRecordId);
+    }
+    if (message.auditRecordSummary !== "") {
+      writer.uint32(50).string(message.auditRecordSummary);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ReplayStep {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseReplayStep();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.id = reader.string();
+            continue;
+          }
+          case 2: {
+            if (tag !== 17) {
+              break;
+            }
+
+            message.atSec = reader.double();
+            continue;
+          }
+          case 3: {
+            if (tag !== 26) {
+              break;
+            }
+
+            message.intent = reader.string();
+            continue;
+          }
+          case 4: {
+            if (tag !== 34) {
+              break;
+            }
+
+            message.screenshotUrl = reader.string();
+            continue;
+          }
+          case 5: {
+            if (tag !== 42) {
+              break;
+            }
+
+            message.auditRecordId = reader.string();
+            continue;
+          }
+          case 6: {
+            if (tag !== 50) {
+              break;
+            }
+
+            message.auditRecordSummary = reader.string();
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): ReplayStep {
+    return {
+      id: isSet(object.id) ? globalThis.String(object.id) : "",
+      atSec: isSet(object.atSec)
+        ? globalThis.Number(object.atSec)
+        : isSet(object.at_sec)
+        ? globalThis.Number(object.at_sec)
+        : 0,
+      intent: isSet(object.intent) ? globalThis.String(object.intent) : "",
+      screenshotUrl: isSet(object.screenshotUrl)
+        ? globalThis.String(object.screenshotUrl)
+        : isSet(object.screenshot_url)
+        ? globalThis.String(object.screenshot_url)
+        : "",
+      auditRecordId: isSet(object.auditRecordId)
+        ? globalThis.String(object.auditRecordId)
+        : isSet(object.audit_record_id)
+        ? globalThis.String(object.audit_record_id)
+        : "",
+      auditRecordSummary: isSet(object.auditRecordSummary)
+        ? globalThis.String(object.auditRecordSummary)
+        : isSet(object.audit_record_summary)
+        ? globalThis.String(object.audit_record_summary)
+        : "",
+    };
+  },
+
+  toJSON(message: ReplayStep): unknown {
+    const obj: any = {};
+    if (message.id !== "") {
+      obj.id = message.id;
+    }
+    if (message.atSec !== 0) {
+      obj.atSec = floatToJson(message.atSec);
+    }
+    if (message.intent !== "") {
+      obj.intent = message.intent;
+    }
+    if (message.screenshotUrl !== "") {
+      obj.screenshotUrl = message.screenshotUrl;
+    }
+    if (message.auditRecordId !== "") {
+      obj.auditRecordId = message.auditRecordId;
+    }
+    if (message.auditRecordSummary !== "") {
+      obj.auditRecordSummary = message.auditRecordSummary;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ReplayStep>): ReplayStep {
+    return ReplayStep.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ReplayStep>): ReplayStep {
+    const message = createBaseReplayStep();
+    message.id = object.id ?? "";
+    message.atSec = object.atSec ?? 0;
+    message.intent = object.intent ?? "";
+    message.screenshotUrl = object.screenshotUrl ?? "";
+    message.auditRecordId = object.auditRecordId ?? "";
+    message.auditRecordSummary = object.auditRecordSummary ?? "";
+    return message;
+  },
+};
+
+function createBaseTaskReplay(): TaskReplay {
+  return { taskTitle: "", totalDurationSec: 0, auditValid: false, steps: [], videoUrl: "" };
+}
+
+export const TaskReplay: MessageFns<TaskReplay> = {
+  encode(message: TaskReplay, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.taskTitle !== "") {
+      writer.uint32(10).string(message.taskTitle);
+    }
+    if (message.totalDurationSec !== 0) {
+      writer.uint32(17).double(message.totalDurationSec);
+    }
+    if (message.auditValid !== false) {
+      writer.uint32(24).bool(message.auditValid);
+    }
+    for (const v of message.steps) {
+      ReplayStep.encode(v!, writer.uint32(34).fork()).join();
+    }
+    if (message.videoUrl !== "") {
+      writer.uint32(42).string(message.videoUrl);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): TaskReplay {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseTaskReplay();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.taskTitle = reader.string();
+            continue;
+          }
+          case 2: {
+            if (tag !== 17) {
+              break;
+            }
+
+            message.totalDurationSec = reader.double();
+            continue;
+          }
+          case 3: {
+            if (tag !== 24) {
+              break;
+            }
+
+            message.auditValid = reader.bool();
+            continue;
+          }
+          case 4: {
+            if (tag !== 34) {
+              break;
+            }
+
+            message.steps.push(ReplayStep.decode(reader, reader.uint32()));
+            continue;
+          }
+          case 5: {
+            if (tag !== 42) {
+              break;
+            }
+
+            message.videoUrl = reader.string();
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): TaskReplay {
+    return {
+      taskTitle: isSet(object.taskTitle)
+        ? globalThis.String(object.taskTitle)
+        : isSet(object.task_title)
+        ? globalThis.String(object.task_title)
+        : "",
+      totalDurationSec: isSet(object.totalDurationSec)
+        ? globalThis.Number(object.totalDurationSec)
+        : isSet(object.total_duration_sec)
+        ? globalThis.Number(object.total_duration_sec)
+        : 0,
+      auditValid: isSet(object.auditValid)
+        ? globalThis.Boolean(object.auditValid)
+        : isSet(object.audit_valid)
+        ? globalThis.Boolean(object.audit_valid)
+        : false,
+      steps: globalThis.Array.isArray(object?.steps) ? object.steps.map((e: any) => ReplayStep.fromJSON(e)) : [],
+      videoUrl: isSet(object.videoUrl)
+        ? globalThis.String(object.videoUrl)
+        : isSet(object.video_url)
+        ? globalThis.String(object.video_url)
+        : "",
+    };
+  },
+
+  toJSON(message: TaskReplay): unknown {
+    const obj: any = {};
+    if (message.taskTitle !== "") {
+      obj.taskTitle = message.taskTitle;
+    }
+    if (message.totalDurationSec !== 0) {
+      obj.totalDurationSec = floatToJson(message.totalDurationSec);
+    }
+    if (message.auditValid !== false) {
+      obj.auditValid = message.auditValid;
+    }
+    if (message.steps?.length) {
+      obj.steps = message.steps.map((e) => ReplayStep.toJSON(e));
+    }
+    if (message.videoUrl !== "") {
+      obj.videoUrl = message.videoUrl;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<TaskReplay>): TaskReplay {
+    return TaskReplay.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<TaskReplay>): TaskReplay {
+    const message = createBaseTaskReplay();
+    message.taskTitle = object.taskTitle ?? "";
+    message.totalDurationSec = object.totalDurationSec ?? 0;
+    message.auditValid = object.auditValid ?? false;
+    message.steps = object.steps?.map((e) => ReplayStep.fromPartial(e)) || [];
+    message.videoUrl = object.videoUrl ?? "";
+    return message;
+  },
+};
+
+function createBasePutTaskReplayRequest(): PutTaskReplayRequest {
+  return { taskId: "", replay: undefined };
+}
+
+export const PutTaskReplayRequest: MessageFns<PutTaskReplayRequest> = {
+  encode(message: PutTaskReplayRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.taskId !== "") {
+      writer.uint32(10).string(message.taskId);
+    }
+    if (message.replay !== undefined) {
+      TaskReplay.encode(message.replay, writer.uint32(18).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): PutTaskReplayRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBasePutTaskReplayRequest();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.taskId = reader.string();
+            continue;
+          }
+          case 2: {
+            if (tag !== 18) {
+              break;
+            }
+
+            message.replay = TaskReplay.decode(reader, reader.uint32());
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): PutTaskReplayRequest {
+    return {
+      taskId: isSet(object.taskId)
+        ? globalThis.String(object.taskId)
+        : isSet(object.task_id)
+        ? globalThis.String(object.task_id)
+        : "",
+      replay: isSet(object.replay) ? TaskReplay.fromJSON(object.replay) : undefined,
+    };
+  },
+
+  toJSON(message: PutTaskReplayRequest): unknown {
+    const obj: any = {};
+    if (message.taskId !== "") {
+      obj.taskId = message.taskId;
+    }
+    if (message.replay !== undefined) {
+      obj.replay = TaskReplay.toJSON(message.replay);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<PutTaskReplayRequest>): PutTaskReplayRequest {
+    return PutTaskReplayRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<PutTaskReplayRequest>): PutTaskReplayRequest {
+    const message = createBasePutTaskReplayRequest();
+    message.taskId = object.taskId ?? "";
+    message.replay = (object.replay !== undefined && object.replay !== null)
+      ? TaskReplay.fromPartial(object.replay)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseGetTaskReplayRequest(): GetTaskReplayRequest {
+  return { taskId: "" };
+}
+
+export const GetTaskReplayRequest: MessageFns<GetTaskReplayRequest> = {
+  encode(message: GetTaskReplayRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.taskId !== "") {
+      writer.uint32(10).string(message.taskId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): GetTaskReplayRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseGetTaskReplayRequest();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.taskId = reader.string();
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): GetTaskReplayRequest {
+    return {
+      taskId: isSet(object.taskId)
+        ? globalThis.String(object.taskId)
+        : isSet(object.task_id)
+        ? globalThis.String(object.task_id)
+        : "",
+    };
+  },
+
+  toJSON(message: GetTaskReplayRequest): unknown {
+    const obj: any = {};
+    if (message.taskId !== "") {
+      obj.taskId = message.taskId;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<GetTaskReplayRequest>): GetTaskReplayRequest {
+    return GetTaskReplayRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<GetTaskReplayRequest>): GetTaskReplayRequest {
+    const message = createBaseGetTaskReplayRequest();
+    message.taskId = object.taskId ?? "";
+    return message;
+  },
+};
+
+function createBaseGetTaskReplayResponse(): GetTaskReplayResponse {
+  return { replay: undefined };
+}
+
+export const GetTaskReplayResponse: MessageFns<GetTaskReplayResponse> = {
+  encode(message: GetTaskReplayResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.replay !== undefined) {
+      TaskReplay.encode(message.replay, writer.uint32(10).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): GetTaskReplayResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseGetTaskReplayResponse();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.replay = TaskReplay.decode(reader, reader.uint32());
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): GetTaskReplayResponse {
+    return { replay: isSet(object.replay) ? TaskReplay.fromJSON(object.replay) : undefined };
+  },
+
+  toJSON(message: GetTaskReplayResponse): unknown {
+    const obj: any = {};
+    if (message.replay !== undefined) {
+      obj.replay = TaskReplay.toJSON(message.replay);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<GetTaskReplayResponse>): GetTaskReplayResponse {
+    return GetTaskReplayResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<GetTaskReplayResponse>): GetTaskReplayResponse {
+    const message = createBaseGetTaskReplayResponse();
+    message.replay = (object.replay !== undefined && object.replay !== null)
+      ? TaskReplay.fromPartial(object.replay)
+      : undefined;
+    return message;
+  },
+};
+
+function floatToJson(value: number | null | undefined): number | string | null | undefined {
+  return typeof value === "number" && !globalThis.Number.isFinite(value) ? globalThis.String(value) : value;
+}
 
 type Builtin = Date | Function | Uint8Array | string | number | boolean | undefined;
 
