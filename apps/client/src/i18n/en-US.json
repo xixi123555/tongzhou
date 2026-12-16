@@ -71,5 +71,18 @@
   "parent.speechFailed": "Speech recognition failed",
   "parent.empty": "I did not hear your problem. Please try again.",
   "parent.taskQueued": "Help request sent (task {taskId}). Please wait…",
-  "parent.typeFallback": "You can also type your problem here"
+  "parent.typeFallback": "You can also type your problem here",
+  "tasks.detail.id": "Task ID",
+  "tasks.detail.device": "Target device",
+  "tasks.detail.failure": "Failure",
+  "tasks.detail.result": "Result",
+  "tasks.detail.close": "Close details",
+  "tasks.detail.cancel": "Cancel task",
+  "tasks.status.queued": "Queued",
+  "tasks.status.running": "Running",
+  "tasks.status.waiting_approval": "Waiting for approval",
+  "tasks.status.waiting_human": "Waiting for a human",
+  "tasks.status.succeeded": "Succeeded",
+  "tasks.status.failed": "Failed",
+  "tasks.status.cancelled": "Cancelled"
 }

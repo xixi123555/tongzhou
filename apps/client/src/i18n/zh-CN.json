@@ -71,5 +71,18 @@
   "parent.speechFailed": "语音识别失败",
   "parent.empty": "没有听到你的问题，请再试一次",
   "parent.taskQueued": "已发送求助（任务 {taskId}），请稍等…",
-  "parent.typeFallback": "也可以在这里打字告诉我"
+  "parent.typeFallback": "也可以在这里打字告诉我",
+  "tasks.detail.id": "任务 ID",
+  "tasks.detail.device": "目标设备",
+  "tasks.detail.failure": "失败原因",
+  "tasks.detail.result": "结果摘要",
+  "tasks.detail.close": "关闭详情",
+  "tasks.detail.cancel": "取消任务",
+  "tasks.status.queued": "排队中",
+  "tasks.status.running": "执行中",
+  "tasks.status.waiting_approval": "等待审批",
+  "tasks.status.waiting_human": "等待人工",
+  "tasks.status.succeeded": "已完成",
+  "tasks.status.failed": "失败",
+  "tasks.status.cancelled": "已取消"
 }

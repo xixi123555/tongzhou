@@ -3,6 +3,7 @@
 - 提交：见 git 历史（本轮 P5-1 核心）
 - 已完成：
   - P5-1 任务编排核心：`TaskOrchestrator` 状态机、调度/截止/心跳/审批超时、设备上下线、网络与重启重试、交接、取消、TaskProgressEvent 事件；8 个故障注入单测通过。
+  - P5-3 本轮：任务中心页新增任务详情与取消按钮，接入 GET /v1/tasks/{id} 与 POST /v1/tasks/{id}/cancel；client 7 测试通过；回放页数据源/E2E 未做。
   - E1 故障注入基准（本轮）：8 类场景 ×13 样本共 104 样本全部状态正确、无卡死 RUNNING；指标 E1=1.0000 计入验收。
   - P5-2 部分：`tz-recorder` 事件时间线、SHA-256 关键帧证据、30–60 秒摘要脚本挑选与时长分配、Markdown/JSON 摘要导出；5 个测试通过。
   - P5-3 部分：任务中心 TaskCenter 与回放查看器 ReplayViewer 组件（状态/回放入口、审计横幅、关键帧、步骤时间线与审计详情）；4 个组件测试与 Storybook axe 检查通过。

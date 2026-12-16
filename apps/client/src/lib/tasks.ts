@@ -63,6 +63,63 @@ export function normalizeTask(raw: unknown): AsyncTaskSummary | null {
 }
 
 /** 拉取任务列表；非 2xx 抛出带状态码的错误。 */
+export interface TaskDetail extends AsyncTaskSummary {
+  failureReason: string;
+  resultSummary: string;
+  createdTsMs: number;
+  deadlineTsMs: number;
+}
+
+/** 把 proto JSON 任务转换为含失败/结果摘要的详情；字段缺失时返回 null。 */
+export function normalizeTaskDetail(raw: unknown): TaskDetail | null {
+  const summary = normalizeTask(raw);
+  if (!summary) return null;
+  const task = raw as WireTask & { failureReason?: unknown; resultSummary?: unknown };
+  const created =
+    typeof task.createdTsMs === 'number' ? task.createdTsMs : Date.parse(String(task.createdTsMs ?? ''));
+  return {
+    ...summary,
+    failureReason: typeof task.failureReason === 'string' ? task.failureReason : '',
+    resultSummary: typeof task.resultSummary === 'string' ? task.resultSummary : '',
+    createdTsMs: Number.isFinite(created) ? created : summary.updatedAtMs,
+    deadlineTsMs:
+      typeof task.deadlineTsMs === 'number' ? task.deadlineTsMs : Date.parse(String(task.deadlineTsMs ?? '')),
+  };
+}
+
+/** 读取单个任务详情；非 2xx 抛出带状态码的错误。 */
+export async function fetchTask(
+  taskId: string,
+  baseUrl = defaultOrchestratorUrl(),
+  fetchImpl: typeof fetch = fetch,
+): Promise<TaskDetail> {
+  const response = await fetchImpl(`${baseUrl.replace(/\/$/, '')}/v1/tasks/${encodeURIComponent(taskId)}`, {
+    headers: { Accept: 'application/json' },
+  });
+  if (!response.ok) throw new Error(`任务服务返回 HTTP ${response.status}`);
+  const body = (await response.json()) as { task?: unknown };
+  const detail = normalizeTaskDetail(body.task);
+  if (!detail) throw new Error('任务响应无效');
+  return detail;
+}
+
+/** 取消任务（仅非终态可取消）；返回取消后的任务详情。 */
+export async function cancelTask(
+  taskId: string,
+  baseUrl = defaultOrchestratorUrl(),
+  fetchImpl: typeof fetch = fetch,
+): Promise<TaskDetail> {
+  const response = await fetchImpl(
+    `${baseUrl.replace(/\/$/, '')}/v1/tasks/${encodeURIComponent(taskId)}/cancel`,
+    { method: 'POST', headers: { Accept: 'application/json' } },
+  );
+  if (!response.ok) throw new Error(`取消任务失败（HTTP ${response.status}）`);
+  const body = (await response.json()) as { task?: unknown };
+  const detail = normalizeTaskDetail(body.task);
+  if (!detail) throw new Error('任务响应无效');
+  return detail;
+}
+
 export async function fetchTasks(
   baseUrl = defaultOrchestratorUrl(),
   fetchImpl: typeof fetch = fetch,

@@ -1,9 +1,10 @@
 // 任务中心页：从 tz-orchestrator 读取异步任务列表，展示状态与刷新入口。
 import { useCallback, useEffect, useState } from 'react';
-import { Button, TaskCenter } from '@remotefuture/ui';
+import { Button, Card, TaskCenter } from '@remotefuture/ui';
 import type { AsyncTaskSummary } from '@remotefuture/ui';
 import { t } from '../i18n';
-import { defaultOrchestratorUrl, fetchTasks } from '../lib/tasks';
+import { cancelTask, defaultOrchestratorUrl, fetchTask, fetchTasks } from '../lib/tasks';
+import type { TaskDetail } from '../lib/tasks';
 
 export interface TaskCenterPageProps {
   baseUrl?: string;
@@ -14,6 +15,9 @@ export function TaskCenterPage({ baseUrl = defaultOrchestratorUrl(), onBack }: T
   const [tasks, setTasks] = useState<AsyncTaskSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [detail, setDetail] = useState<TaskDetail | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [detailBusy, setDetailBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -31,6 +35,39 @@ export function TaskCenterPage({ baseUrl = defaultOrchestratorUrl(), onBack }: T
   useEffect(() => {
     void load();
   }, [load]);
+
+  const openTask = useCallback(
+    async (taskId: string) => {
+      setDetailError(null);
+      setDetailBusy(true);
+      try {
+        setDetail(await fetchTask(taskId, baseUrl));
+      } catch (caught) {
+        setDetailError(caught instanceof Error ? caught.message : String(caught));
+      } finally {
+        setDetailBusy(false);
+      }
+    },
+    [baseUrl],
+  );
+
+  const cancelSelected = useCallback(async () => {
+    if (!detail) return;
+    setDetailError(null);
+    setDetailBusy(true);
+    try {
+      const next = await cancelTask(detail.id, baseUrl);
+      setDetail(next);
+      await load();
+    } catch (caught) {
+      setDetailError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setDetailBusy(false);
+    }
+  }, [baseUrl, detail, load]);
+
+  const cancellable =
+    detail !== null && ['queued', 'running', 'waiting_approval', 'waiting_human'].includes(detail.status);
 
   return (
     <div className="min-h-screen bg-bg text-text">
@@ -62,7 +99,54 @@ export function TaskCenterPage({ baseUrl = defaultOrchestratorUrl(), onBack }: T
             {t('tasks.loading')}
           </p>
         ) : (
-          <TaskCenter tasks={tasks} />
+          <TaskCenter tasks={tasks} onOpenTask={(id) => void openTask(id)} />
+        )}
+
+        {detail && (
+          <Card
+            className="mt-6 space-y-3"
+            title={detail.title}
+            description={t(`tasks.status.${detail.status}`)}
+          >
+            {detailError && (
+              <p role="alert" className="text-sm text-danger-text">
+                {detailError}
+              </p>
+            )}
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+              <dt className="text-text-muted">{t('tasks.detail.id')}</dt>
+              <dd className="break-all">{detail.id}</dd>
+              <dt className="text-text-muted">{t('tasks.detail.device')}</dt>
+              <dd>{detail.deviceName}</dd>
+              {detail.failureReason && (
+                <>
+                  <dt className="text-text-muted">{t('tasks.detail.failure')}</dt>
+                  <dd className="text-danger-text">{detail.failureReason}</dd>
+                </>
+              )}
+              {detail.resultSummary && (
+                <>
+                  <dt className="text-text-muted">{t('tasks.detail.result')}</dt>
+                  <dd>{detail.resultSummary}</dd>
+                </>
+              )}
+            </dl>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setDetail(null)} disabled={detailBusy}>
+                {t('tasks.detail.close')}
+              </Button>
+              {cancellable && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void cancelSelected()}
+                  loading={detailBusy}
+                >
+                  {t('tasks.detail.cancel')}
+                </Button>
+              )}
+            </div>
+          </Card>
         )}
       </main>
     </div>
