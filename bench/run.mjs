@@ -146,6 +146,11 @@ const suites = [
     args: [path.join(root, 'bench', 'logs', 'run.mjs')],
   },
   {
+    name: '摘要时长',
+    command: process.execPath,
+    args: [path.join(root, 'bench', 'summary', 'run.mjs')],
+  },
+  {
     name: 'TZ-Bench 校验',
     command: process.execPath,
     args: [path.join(root, 'bench', 'tz-bench', 'run.mjs'), '--validate-only'],
