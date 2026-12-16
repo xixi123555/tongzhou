@@ -111,6 +111,23 @@ pub struct SearchHit {
     pub score: f32,
 }
 
+/// Playbook 修复运行统计。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlaybookStats {
+    pub runs: u32,
+    pub successes: u32,
+}
+
+impl PlaybookStats {
+    pub fn success_rate(&self) -> f64 {
+        if self.runs == 0 {
+            0.0
+        } else {
+            self.successes as f64 / self.runs as f64
+        }
+    }
+}
+
 /// Playbook 错误。
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum PlaybookError {
@@ -135,6 +152,7 @@ struct Record {
 #[derive(Debug, Default)]
 pub struct PlaybookStore {
     records: HashMap<String, Record>,
+    stats: HashMap<String, PlaybookStats>,
 }
 
 /// 计算文本的确定性症状向量（字符 unigram/bigram 哈希 + L2 归一化）。
@@ -276,6 +294,29 @@ impl PlaybookStore {
         self.records.get(playbook_id).map(|record| record.history.as_slice()).unwrap_or(&[])
     }
 
+    pub fn stats(&self, playbook_id: &str) -> Option<PlaybookStats> {
+        self.stats.get(playbook_id).copied()
+    }
+
+    /// 记录一次修复运行；运行次数达到 5 且成功率低于 70% 时自动下线待审。
+    pub(crate) fn record_repair_run(&mut self, playbook_id: &str, success: bool, now_ms: i64) -> bool {
+        let auto_disable = {
+            let stats = self.stats.entry(playbook_id.to_owned()).or_default();
+            stats.runs += 1;
+            if success {
+                stats.successes += 1;
+            }
+            stats.runs >= 5 && stats.success_rate() < 0.7
+        };
+        if auto_disable {
+            if let Some(record) = self.records.get_mut(playbook_id) {
+                record.playbook.status = PlaybookStatus::Disabled;
+                record.playbook.updated_ts_ms = now_ms;
+            }
+        }
+        auto_disable
+    }
+
     /// 更新 Playbook：版本号 +1，状态回到 Draft（需重新发布评审）。
     pub fn update_playbook(
         &mut self,
@@ -306,10 +347,12 @@ impl PlaybookStore {
         record.vector = symptom_vector(&playbook_text(&playbook));
         record.playbook = playbook.clone();
         record.history.push(playbook.clone());
+        self.stats.remove(playbook_id);
         Ok(playbook)
     }
 
     pub fn delete_playbook(&mut self, playbook_id: &str) -> Result<Playbook, PlaybookError> {
+        self.stats.remove(playbook_id);
         self.records
             .remove(playbook_id)
             .map(|record| record.playbook)
@@ -370,6 +413,9 @@ impl PlaybookStore {
         hits
     }
 }
+
+mod repair;
+pub use repair::{RepairOutcome, RepairStatus, StepExecutor};
 
 #[cfg(test)]
 mod tests {

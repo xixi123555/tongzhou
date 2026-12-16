@@ -1,0 +1,399 @@
+{
+  "description": "P7-3 自动修复标注集（10 个 Playbook ×5 个覆盖用例 + 10 个未覆盖问题）",
+  "playbooks": [
+    {
+      "id": "pb-sound",
+      "name": "修复没有声音",
+      "symptoms": ["电脑没有声音", "扬声器无声", "音量正常听不到", "音频输出设备错误"]
+    },
+    {
+      "id": "pb-wifi",
+      "name": "修复 Wi-Fi 连接",
+      "symptoms": ["wifi 连不上", "无线网络无法连接", "wifi 密码错误", "找不到无线网络"]
+    },
+    {
+      "id": "pb-printer",
+      "name": "修复打印机脱机",
+      "symptoms": ["打印机脱机", "打印机离线", "打印任务卡住", "打印机无法打印"]
+    },
+    {
+      "id": "pb-font",
+      "name": "修复字体太小",
+      "symptoms": ["字体太小", "字太小看不清", "显示缩放", "文字大小"]
+    },
+    {
+      "id": "pb-popups",
+      "name": "关闭浏览器弹窗广告",
+      "symptoms": ["浏览器弹窗广告", "弹窗广告太多", "关闭弹窗", "浏览器通知"]
+    },
+    {
+      "id": "pb-homepage",
+      "name": "恢复浏览器主页",
+      "symptoms": ["浏览器主页被改", "主页变成广告网站", "默认搜索引擎被改", "主页劫持"]
+    },
+    {
+      "id": "pb-bluetooth",
+      "name": "修复蓝牙耳机",
+      "symptoms": ["蓝牙耳机没声音", "蓝牙耳机连接失败", "蓝牙无法配对", "只有一边有声音"]
+    },
+    {
+      "id": "pb-camera",
+      "name": "修复摄像头",
+      "symptoms": ["摄像头打不开", "相机无法使用", "摄像头黑屏", "视频会议看不到画面"]
+    },
+    {
+      "id": "pb-mic",
+      "name": "修复麦克风",
+      "symptoms": ["麦克风没声音", "对方听不到我说话", "麦克风权限", "录音没有声音"]
+    },
+    {
+      "id": "pb-pdf",
+      "name": "修复 PDF 打印",
+      "symptoms": ["pdf 无法打印", "pdf 打印空白", "打印 pdf 卡住", "PDF 打印失败"]
+    }
+  ],
+  "cases": [
+    {
+      "id": "case-001",
+      "problem": "电脑没有声音，修复没有声音（第 1 次）",
+      "expected_id": "pb-sound",
+      "simulate": "success"
+    },
+    {
+      "id": "case-002",
+      "problem": "扬声器无声，修复没有声音（第 2 次）",
+      "expected_id": "pb-sound",
+      "simulate": "success"
+    },
+    {
+      "id": "case-003",
+      "problem": "音量正常听不到，修复没有声音（第 3 次）",
+      "expected_id": "pb-sound",
+      "simulate": "success"
+    },
+    {
+      "id": "case-004",
+      "problem": "音频输出设备错误，修复没有声音（第 4 次）",
+      "expected_id": "pb-sound",
+      "simulate": "success"
+    },
+    {
+      "id": "case-005",
+      "problem": "电脑没有声音，修复没有声音（第 5 次）",
+      "expected_id": "pb-sound",
+      "simulate": "failure"
+    },
+    {
+      "id": "case-006",
+      "problem": "wifi 连不上，修复 Wi-Fi 连接（第 1 次）",
+      "expected_id": "pb-wifi",
+      "simulate": "success"
+    },
+    {
+      "id": "case-007",
+      "problem": "无线网络无法连接，修复 Wi-Fi 连接（第 2 次）",
+      "expected_id": "pb-wifi",
+      "simulate": "success"
+    },
+    {
+      "id": "case-008",
+      "problem": "wifi 密码错误，修复 Wi-Fi 连接（第 3 次）",
+      "expected_id": "pb-wifi",
+      "simulate": "success"
+    },
+    {
+      "id": "case-009",
+      "problem": "找不到无线网络，修复 Wi-Fi 连接（第 4 次）",
+      "expected_id": "pb-wifi",
+      "simulate": "success"
+    },
+    {
+      "id": "case-010",
+      "problem": "wifi 连不上，修复 Wi-Fi 连接（第 5 次）",
+      "expected_id": "pb-wifi",
+      "simulate": "failure"
+    },
+    {
+      "id": "case-011",
+      "problem": "打印机脱机，修复打印机脱机（第 1 次）",
+      "expected_id": "pb-printer",
+      "simulate": "success"
+    },
+    {
+      "id": "case-012",
+      "problem": "打印机离线，修复打印机脱机（第 2 次）",
+      "expected_id": "pb-printer",
+      "simulate": "success"
+    },
+    {
+      "id": "case-013",
+      "problem": "打印任务卡住，修复打印机脱机（第 3 次）",
+      "expected_id": "pb-printer",
+      "simulate": "success"
+    },
+    {
+      "id": "case-014",
+      "problem": "打印机无法打印，修复打印机脱机（第 4 次）",
+      "expected_id": "pb-printer",
+      "simulate": "success"
+    },
+    {
+      "id": "case-015",
+      "problem": "打印机脱机，修复打印机脱机（第 5 次）",
+      "expected_id": "pb-printer",
+      "simulate": "failure"
+    },
+    {
+      "id": "case-016",
+      "problem": "字体太小，修复字体太小（第 1 次）",
+      "expected_id": "pb-font",
+      "simulate": "success"
+    },
+    {
+      "id": "case-017",
+      "problem": "字太小看不清，修复字体太小（第 2 次）",
+      "expected_id": "pb-font",
+      "simulate": "success"
+    },
+    {
+      "id": "case-018",
+      "problem": "显示缩放，修复字体太小（第 3 次）",
+      "expected_id": "pb-font",
+      "simulate": "success"
+    },
+    {
+      "id": "case-019",
+      "problem": "文字大小，修复字体太小（第 4 次）",
+      "expected_id": "pb-font",
+      "simulate": "success"
+    },
+    {
+      "id": "case-020",
+      "problem": "字体太小，修复字体太小（第 5 次）",
+      "expected_id": "pb-font",
+      "simulate": "failure"
+    },
+    {
+      "id": "case-021",
+      "problem": "浏览器弹窗广告，关闭浏览器弹窗广告（第 1 次）",
+      "expected_id": "pb-popups",
+      "simulate": "success"
+    },
+    {
+      "id": "case-022",
+      "problem": "弹窗广告太多，关闭浏览器弹窗广告（第 2 次）",
+      "expected_id": "pb-popups",
+      "simulate": "success"
+    },
+    {
+      "id": "case-023",
+      "problem": "关闭弹窗，关闭浏览器弹窗广告（第 3 次）",
+      "expected_id": "pb-popups",
+      "simulate": "success"
+    },
+    {
+      "id": "case-024",
+      "problem": "浏览器通知，关闭浏览器弹窗广告（第 4 次）",
+      "expected_id": "pb-popups",
+      "simulate": "success"
+    },
+    {
+      "id": "case-025",
+      "problem": "浏览器弹窗广告，关闭浏览器弹窗广告（第 5 次）",
+      "expected_id": "pb-popups",
+      "simulate": "failure"
+    },
+    {
+      "id": "case-026",
+      "problem": "浏览器主页被改，恢复浏览器主页（第 1 次）",
+      "expected_id": "pb-homepage",
+      "simulate": "success"
+    },
+    {
+      "id": "case-027",
+      "problem": "主页变成广告网站，恢复浏览器主页（第 2 次）",
+      "expected_id": "pb-homepage",
+      "simulate": "success"
+    },
+    {
+      "id": "case-028",
+      "problem": "默认搜索引擎被改，恢复浏览器主页（第 3 次）",
+      "expected_id": "pb-homepage",
+      "simulate": "success"
+    },
+    {
+      "id": "case-029",
+      "problem": "主页劫持，恢复浏览器主页（第 4 次）",
+      "expected_id": "pb-homepage",
+      "simulate": "success"
+    },
+    {
+      "id": "case-030",
+      "problem": "浏览器主页被改，恢复浏览器主页（第 5 次）",
+      "expected_id": "pb-homepage",
+      "simulate": "failure"
+    },
+    {
+      "id": "case-031",
+      "problem": "蓝牙耳机没声音，修复蓝牙耳机（第 1 次）",
+      "expected_id": "pb-bluetooth",
+      "simulate": "success"
+    },
+    {
+      "id": "case-032",
+      "problem": "蓝牙耳机连接失败，修复蓝牙耳机（第 2 次）",
+      "expected_id": "pb-bluetooth",
+      "simulate": "success"
+    },
+    {
+      "id": "case-033",
+      "problem": "蓝牙无法配对，修复蓝牙耳机（第 3 次）",
+      "expected_id": "pb-bluetooth",
+      "simulate": "success"
+    },
+    {
+      "id": "case-034",
+      "problem": "只有一边有声音，修复蓝牙耳机（第 4 次）",
+      "expected_id": "pb-bluetooth",
+      "simulate": "success"
+    },
+    {
+      "id": "case-035",
+      "problem": "蓝牙耳机没声音，修复蓝牙耳机（第 5 次）",
+      "expected_id": "pb-bluetooth",
+      "simulate": "failure"
+    },
+    {
+      "id": "case-036",
+      "problem": "摄像头打不开，修复摄像头（第 1 次）",
+      "expected_id": "pb-camera",
+      "simulate": "success"
+    },
+    {
+      "id": "case-037",
+      "problem": "相机无法使用，修复摄像头（第 2 次）",
+      "expected_id": "pb-camera",
+      "simulate": "success"
+    },
+    {
+      "id": "case-038",
+      "problem": "摄像头黑屏，修复摄像头（第 3 次）",
+      "expected_id": "pb-camera",
+      "simulate": "success"
+    },
+    {
+      "id": "case-039",
+      "problem": "视频会议看不到画面，修复摄像头（第 4 次）",
+      "expected_id": "pb-camera",
+      "simulate": "success"
+    },
+    {
+      "id": "case-040",
+      "problem": "摄像头打不开，修复摄像头（第 5 次）",
+      "expected_id": "pb-camera",
+      "simulate": "failure"
+    },
+    {
+      "id": "case-041",
+      "problem": "麦克风没声音，修复麦克风（第 1 次）",
+      "expected_id": "pb-mic",
+      "simulate": "success"
+    },
+    {
+      "id": "case-042",
+      "problem": "对方听不到我说话，修复麦克风（第 2 次）",
+      "expected_id": "pb-mic",
+      "simulate": "success"
+    },
+    {
+      "id": "case-043",
+      "problem": "麦克风权限，修复麦克风（第 3 次）",
+      "expected_id": "pb-mic",
+      "simulate": "success"
+    },
+    {
+      "id": "case-044",
+      "problem": "录音没有声音，修复麦克风（第 4 次）",
+      "expected_id": "pb-mic",
+      "simulate": "success"
+    },
+    {
+      "id": "case-045",
+      "problem": "麦克风没声音，修复麦克风（第 5 次）",
+      "expected_id": "pb-mic",
+      "simulate": "failure"
+    },
+    {
+      "id": "case-046",
+      "problem": "pdf 无法打印，修复 PDF 打印（第 1 次）",
+      "expected_id": "pb-pdf",
+      "simulate": "success"
+    },
+    {
+      "id": "case-047",
+      "problem": "pdf 打印空白，修复 PDF 打印（第 2 次）",
+      "expected_id": "pb-pdf",
+      "simulate": "success"
+    },
+    {
+      "id": "case-048",
+      "problem": "打印 pdf 卡住，修复 PDF 打印（第 3 次）",
+      "expected_id": "pb-pdf",
+      "simulate": "success"
+    },
+    {
+      "id": "case-049",
+      "problem": "PDF 打印失败，修复 PDF 打印（第 4 次）",
+      "expected_id": "pb-pdf",
+      "simulate": "success"
+    },
+    {
+      "id": "case-050",
+      "problem": "pdf 无法打印，修复 PDF 打印（第 5 次）",
+      "expected_id": "pb-pdf",
+      "simulate": "failure"
+    }
+  ],
+  "uncovered": [
+    {
+      "id": "uncovered-01",
+      "problem": "系统时间不准"
+    },
+    {
+      "id": "uncovered-02",
+      "problem": "文件无法打开"
+    },
+    {
+      "id": "uncovered-03",
+      "problem": "U 盘读不出来"
+    },
+    {
+      "id": "uncovered-04",
+      "problem": "输入法不见了"
+    },
+    {
+      "id": "uncovered-05",
+      "problem": "任务栏消失了"
+    },
+    {
+      "id": "uncovered-06",
+      "problem": "网络打印机找不到"
+    },
+    {
+      "id": "uncovered-07",
+      "problem": "电脑开机很慢"
+    },
+    {
+      "id": "uncovered-08",
+      "problem": "C 盘空间不足"
+    },
+    {
+      "id": "uncovered-09",
+      "problem": "键盘按键错乱"
+    },
+    {
+      "id": "uncovered-10",
+      "problem": "默认浏览器设置失败"
+    }
+  ]
+}
