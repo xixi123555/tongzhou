@@ -5,6 +5,7 @@
   - P3-2 部分：macOS Vision OCR 初版，真实前台屏幕识别 100 个文本元素/4361 字符 compact_text；仅 OCR，控件检测、标注集与兜底融合未做。
   - P3-3 部分：SystemPlatformOps 剪贴板（macOS/Windows 命令实现）、macOS 应用启动与 AX 元素定位/AXPress/AXValue 注入接入；窗口聚焦与真实界面动作验证待做。
   - P3-7 部分：LLM Provider 新增图片输入（OpenAI image_url / Anthropic image block）与 Anthropic 流式文本输出；tz-llm 6 个测试通过；参考 Agent 工具提示对齐 MCP 工具、自动提取会话 ID、连续两次失败请求接管，tz-agent 5 个测试通过；真实三 Provider 任务仍缺密钥/工具调用模型。
+  - P3-2 本轮（补充）：observe_visual_fallback 现在附带 Set-of-Marks 截图与 SHA-256；截图为原尺寸 PNG，未降采样。
   - P3-2 本轮：新增 Set-of-Marks PNG 标注渲染（边框+编号，1 个单元测试）；未接 Observation.screenshot/视觉工具返回与 300 图标注集。
   - P3-5 本轮：新增 MCP HTTP JSON-RPC conformance 测试（8 工具、资源、错误路径与鉴权，3 个测试分组通过）；2 个主流 MCP 客户端手工验证与 B1.2 150 用例跨形态套件仍未做。
   - P3-4 本轮：新增确定性 ConformanceBackend 与 tz-gateway-conformance 入口；150 个 ActRequest 在 REST 与 gRPC 两形态逐条对比一致；TS/Python/MCP 形态仍待接入。

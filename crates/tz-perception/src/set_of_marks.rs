@@ -1,8 +1,9 @@
 //! P3-2 Set-of-Marks：在截图上绘制带编号的控件标记（元素边界与数字标签），返回 PNG 字节。
 //! 使用 png crate 解码/编码，支持常见 8 位 RGB/RGBA/灰度 PNG；未知格式返回错误。
 
+use sha2::{Digest, Sha256};
 use std::io::Cursor;
-use tz_types::tz::action::v1::Element;
+use tz_types::tz::action::v1::{Element, Observation};
 
 /// Set-of-Marks 渲染错误。
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -192,6 +193,16 @@ pub fn render_set_of_marks(png_bytes: &[u8], elements: &[Element]) -> Result<Vec
     Ok(output)
 }
 
+/// 将截图附加到 Observation：优先使用带编号标注的 PNG，失败时回退原图；同时写入 SHA-256。
+pub fn attach_annotated_screenshot(observation: &mut Observation, png_bytes: &[u8]) {
+    let annotated =
+        render_set_of_marks(png_bytes, &observation.elements).unwrap_or_else(|_| png_bytes.to_vec());
+    let mut hasher = Sha256::new();
+    hasher.update(&annotated);
+    observation.screenshot_sha256 = hasher.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
+    observation.screenshot = annotated;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -231,5 +242,26 @@ mod tests {
         let offset = (20 * info.line_size) + 30 * 4;
         assert_ne!(&buffer[offset..offset + 3], &[30, 30, 30], "未绘制边框");
         assert!(render_set_of_marks(b"not png", &[]).is_err());
+    }
+
+    #[test]
+    fn attach_annotation_sets_screenshot_and_sha256() {
+        let png = sample_png();
+        let element = Element {
+            r#ref: "e1".into(),
+            role: "button".into(),
+            name: "确定".into(),
+            bounds: Some(Rect { x: 0.25, y: 0.25, width: 0.5, height: 0.5 }),
+            ..Default::default()
+        };
+        let mut observation = Observation { elements: vec![element], ..Default::default() };
+        attach_annotated_screenshot(&mut observation, &png);
+        assert!(observation.screenshot.starts_with(&[0x89, b'P', b'N', b'G']));
+        assert_eq!(observation.screenshot_sha256.len(), 64);
+        assert_ne!(observation.screenshot, png);
+        let mut fallback = Observation::default();
+        attach_annotated_screenshot(&mut fallback, b"not png");
+        assert_eq!(fallback.screenshot, b"not png");
+        assert_eq!(fallback.screenshot_sha256.len(), 64);
     }
 }

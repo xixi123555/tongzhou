@@ -13,7 +13,7 @@ remoteFuture（内部代号 **同舟 / TZ**）是一个下一代 AI 远程协同
 | P0 | 工程基础 | 完成（P0-6 Windows VM 环境受阻，见 docs/blockers.md） |
 | P1 | 远程核心 | 进行中（macOS 端到端已打通，Windows/移动端与身份服务待补齐） |
 | P2 | 安全底座 | 进行中（审计链、策略引擎、越权拦截/D2 基准、风险分级、打码、急停核心已落地；授权卡片/真实 OCR 数据集/热键与端到端联调待补） |
-| P3 | AI 执行层 | 进行中（动作引擎+定位/幂等/过期引用基准、REST/gRPC 网关、五形态 B1.2、MCP 8 工具+资源+conformance、SDK、参考 Agent、TZ-Bench、macOS AX/Vision OCR/Set-of-Marks/剪贴板/AX 调用；Windows/Linux 感知、OCR 控件检测与标注集、2 个 MCP 客户端验证、三 Provider 对比、VM 执行待做） |
+| P3 | AI 执行层 | 进行中（动作引擎+定位/幂等/过期引用基准、REST/gRPC 网关、五形态 B1.2、MCP 8 工具+资源+conformance、SDK、参考 Agent、TZ-Bench、macOS AX/Vision OCR+标注截图/剪贴板/AX 调用；Windows/Linux 感知、OCR 控件检测与标注集、2 个 MCP 客户端验证、三 Provider 对比、VM 执行待做） |
 | P4 | 人机协同 | 进行中（P4-1 仲裁+C1.2/C1.4、P4-2 AI 协作面板、P4-3 审批创建/恢复/事件/REST+gRPC 端点/审批中心页面+C2.4、P4-5 RegionPicker；通知、强认证、E2E 待做） |
 | P5 | 异步任务与回放 | 进行中（P5-1 状态机+任务 API+E1、P5-2 录制/摘要、P5-3 任务中心详情/取消已接 API；回放页数据源、执行器/持久化/通知、视频封装与 E2E 待做） |
 | P6 | 家庭模式与反诈 | 进行中（P6-1 父母端页面接入任务 API、P6-2 诊断/摘要、P6-3 反诈核心与遮罩组件；本地 ASR/扫码绑定、真实事件/执行与通知待做） |

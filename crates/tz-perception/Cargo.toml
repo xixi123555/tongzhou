@@ -12,6 +12,7 @@ path = "src/lib.rs"
 png = "0.18"
 rand.workspace = true
 serde.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
 tz-types = { path = "../tz-types" }
 

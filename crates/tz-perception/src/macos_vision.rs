@@ -122,6 +122,7 @@ pub fn observe_visual_fallback(max_elements: usize) -> Result<Observation, Perce
             String::from_utf8_lossy(&output.stderr).trim()
         )));
     }
+    let screenshot_bytes = std::fs::read(&screenshot_path).unwrap_or_default();
     let recognized = recognize_text_in_image(&screenshot_path);
     let _ = std::fs::remove_file(&screenshot_path);
     let recognized = recognized?;
@@ -154,7 +155,19 @@ pub fn observe_visual_fallback(max_elements: usize) -> Result<Observation, Perce
         .duration_since(std::time::UNIX_EPOCH)
         .map(|duration| duration.as_millis() as i64)
         .unwrap_or(0);
-    Ok(build_observation(vec![display], vec![window], window_id, PerceptionSource::Vision, seeds, limit, now))
+    let mut observation = build_observation(
+        vec![display],
+        vec![window],
+        window_id,
+        PerceptionSource::Vision,
+        seeds,
+        limit,
+        now,
+    );
+    if !screenshot_bytes.is_empty() {
+        crate::set_of_marks::attach_annotated_screenshot(&mut observation, &screenshot_bytes);
+    }
+    Ok(observation)
 }
 
 /// Vision OCR 可用性提示（截图权限需运行时自查）。
