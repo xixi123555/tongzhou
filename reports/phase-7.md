@@ -5,7 +5,7 @@
   - P7-1 部分：Playbook 数据模型（可见性/版本/状态/参数化步骤/回滚/成功校验）、内存 CRUD、症状检索、25 个 Playbook + 100 条查询标注集与 Top-3 命中率 95%（Top-1 87%）基准；4 个测试通过。
   - P7-3 部分：`auto_repair` dry_run 预检 → 执行 → 成功校验 → 失败倒序回滚；运行统计与成功率 <70% 自动下线；10 个测试通过；合成基准覆盖问题修复成功率 0.80、回滚成功率 1.00。
   - P7-2 部分：示范动作序列泛化为参数化 Playbook 草稿、拒绝具体 ref、导入 Draft 供人工审核发布；4 个新增测试；20 个示范任务草稿生成/导入发布率 1.0；LLM 泛化、人工示范采集与 VM 回放未做。
-  - P7-1 持久化（本轮）：Postgres + pgvector Playbook 存储、迁移 SQL 与集成测试通过（需本地 pgvector 容器）；尚未接入 HTTP/gRPC API 与 auto_repair 统计。
+  - P7-1 完成：Postgres + pgvector 存储与迁移、gRPC PlaybookService（8 个 RPC）、服务入口、CRUD/检索 API 测试通过；检索 Top-3=0.95（100 查询）；真实 embedding 与 auto_repair 统计接入仍待做。
 - 未完成与原因：
   - Postgres + pgvector 存储与 gRPC/REST API 未接入；真实 embedding 模型未接入；
   - P7-2 的 LLM 语义泛化、人工示范采集/AI 成功任务归档与干净 VM 回放未实现；P7-3 未接入真实动作引擎/编排器/通知，且未在真实重复问题集上验证。

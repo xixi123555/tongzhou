@@ -420,6 +420,7 @@ mod diagnosis;
 mod generate;
 mod pg;
 mod repair;
+mod service;
 pub use diagnosis::{
     diagnose_family_problem, playbook_available, summary_is_complete, DiagnosisSummary,
     FamilyDiagnosisResult, RepairStatusMarker,
@@ -429,6 +430,7 @@ pub use generate::{
 };
 pub use pg::PostgresPlaybookStore;
 pub use repair::{RepairOutcome, RepairStatus, StepExecutor};
+pub use service::{grpc_service, PlaybookBackend, PlaybookGrpc};
 
 #[cfg(test)]
 mod tests {

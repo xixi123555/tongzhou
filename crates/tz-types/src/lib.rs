@@ -74,6 +74,14 @@ pub mod tz {
         }
     }
 
+    /// `tz.playbook.v1`：经验沉淀 Playbook。
+    pub mod playbook {
+        #[allow(clippy::empty_docs)]
+        pub mod v1 {
+            include!("gen/tz/playbook/v1/tz.playbook.v1.rs");
+        }
+    }
+
     /// `tz.transfer.v1`：跨设备文件传输帧。
     pub mod transfer {
         pub mod v1 {

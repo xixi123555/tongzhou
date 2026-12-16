@@ -6759,11 +6759,17 @@ name = "tz-playbook"
 version = "0.1.0"
 dependencies = [
  "postgres",
+ "prost",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "tokio",
+ "tokio-stream",
+ "tonic",
+ "tonic-prost",
  "tracing",
  "tz-telemetry",
+ "tz-types",
 ]
 
 [[package]]
