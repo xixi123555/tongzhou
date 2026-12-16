@@ -2,6 +2,7 @@
 
 - 提交：见 git 历史（本轮 P4-1）
 - 已完成：
+  - 本轮 P4-5 部分：RegionPicker（Alt 拖拽框选、归一化区域、指令输入与回调）；2 个组件测试与 2 个 Storybook stories/axe 检查通过；截图裁剪/元素列表/Session 接入/AI 精度评测未做。
   - 本轮 P4-2 部分：新增 AI 协作组件层（AiCursor/AiStepTimeline/TakeoverBanner/HandoffRequestCard/AiCollabPanel）；4 个组件测试 + 6 个 Storybook story/axe 检查通过；未接入会话事件流/E2E。
   - 本轮 P4-3 部分：新增 ApprovalCard（四行字段、截图高亮、批准/拒绝/同类批准仅 HIGH、CRITICAL 强认证提示）；3 个组件测试与 Storybook axe 检查通过；未接会话事件流/通知/生物识别。
   - P4-1 控制权仲裁核心：`crates/tz-arbiter` 5 状态机、输入来源区分、抢占效果、交接完整性校验、交还/重授权规则、`ControlChangedEvent` 事件、属性测试与穷举状态×事件测试；抢占仲裁延迟 p99 = 0.0001ms（内部转移）。

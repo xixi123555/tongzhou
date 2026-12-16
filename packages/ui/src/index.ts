@@ -11,6 +11,7 @@ export * from './components/FraudShield';
 export * from './components/ParentHelp';
 export * from './components/IconButton';
 export * from './components/Input';
+export * from './components/RegionPicker';
 export * from './components/Skeleton';
 export * from './components/Switch';
 export * from './components/Tabs';

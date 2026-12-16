@@ -9,6 +9,7 @@ import * as ParentHelpStories from '../src/stories/ParentHelp.stories';
 import * as FraudShieldStories from '../src/stories/FraudShield.stories';
 import * as TaskCenterStories from '../src/stories/TaskCenter.stories';
 import * as ReplayViewerStories from '../src/stories/ReplayViewer.stories';
+import * as RegionPickerStories from '../src/stories/RegionPicker.stories';
 import * as AvatarStories from '../src/stories/Avatar.stories';
 import * as BadgeStories from '../src/stories/Badge.stories';
 import * as ButtonStories from '../src/stories/Button.stories';
@@ -31,6 +32,7 @@ const groups = [
   ['FraudShieldOverlay', composeStories(FraudShieldStories)],
   ['TaskCenter', composeStories(TaskCenterStories)],
   ['ReplayViewer', composeStories(ReplayViewerStories)],
+  ['RegionPicker', composeStories(RegionPickerStories)],
   ['Avatar', composeStories(AvatarStories)],
   ['Badge', composeStories(BadgeStories)],
   ['Button', composeStories(ButtonStories)],
