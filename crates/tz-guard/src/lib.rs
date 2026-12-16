@@ -3,6 +3,7 @@
 //! P2-2 已落地 Cedar 策略引擎（`policy`）与离线缓存（`offline`）；风险分级、打码、
 //! 反诈与急停按后续任务补充。
 
+pub mod antifraud;
 pub mod approval;
 pub mod emergency;
 pub mod grant;
@@ -11,6 +12,9 @@ pub mod policy;
 pub mod redact;
 pub mod risk;
 
+pub use antifraud::{
+    evaluate as evaluate_antifraud, AntiFraudAction, AntiFraudAssessment, AntiFraudContext, AntiFraudLevel,
+};
 pub use approval::{
     approval_draft, ApprovalDecision, ApprovalDraft, ApprovalError, ApprovalEvent, ApprovalStatus,
     ApprovalStore, DEFAULT_APPROVAL_TIMEOUT_MS,
