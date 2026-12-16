@@ -1,4 +1,4 @@
-"""生成跨语言协议序列化对照集：20 个动作的 proto JSON 与规范二进制 hex。
+"""生成跨语言协议序列化对照集：150 个动作的 proto JSON 与规范二进制 hex。
 
 运行：在 packages/sdk-py 下 `uv run python scripts/generate_conformance.py`。
 TS/Python/Rust 测试各自从 proto/conformance/ 读取同一批输入并比对二进制输出。
@@ -6,6 +6,7 @@ TS/Python/Rust 测试各自从 proto/conformance/ 读取同一批输入并比对
 
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
 
@@ -57,7 +58,7 @@ def build_requests() -> list[ActRequest]:
     point_target = Target(point=point)
     query_target = Target(query=ElementQuery(role="button", name="确定", exact=True, window_id="w1"))
     query = ElementQuery(role="button", name="确定", text="确定")
-    return [
+    base = [
         req("click-point", Action(click=Click(target=point_target, button="left", count=1))),
         req(
             "click-ref",
@@ -123,11 +124,29 @@ def build_requests() -> list[ActRequest]:
             expect=Expectation(text_appears=TextCondition(text="已完成"), timeout_ms=2000),
         ),
     ]
+    # 扩展到 150 条：在 20 个动作模板上变化会话/任务/步数/意图/幂等键/坐标等上下文字段。
+    requests = list(base)
+    for index in range(130):
+        template = copy.deepcopy(base[index % len(base)])
+        template.session_id = f"s-{1 + index % 20}"
+        template.task_id = f"t-{1 + index % 15}"
+        template.step = 1 + index % 50
+        template.intent = f"conformance:variant-{index:03d}:{template.intent}"
+        if index % 2 == 0:
+            template.idempotency_key = f"idem-{index:03d}"
+        else:
+            template.idempotency_key = ""
+        if index % 5 == 0:
+            template.timeout_ms = 1000 + (index % 9) * 500
+        else:
+            template.timeout_ms = 5000
+        requests.append(template)
+    return requests
 
 
 def main() -> None:
     requests = build_requests()
-    assert len(requests) == 20
+    assert len(requests) == 150
     json_items = [json.loads(request.to_json()) for request in requests]
     hex_items = [bytes(request).hex() for request in requests]
     out_dir = REPO_ROOT / "proto" / "conformance"

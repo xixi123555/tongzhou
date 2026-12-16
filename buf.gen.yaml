@@ -14,3 +14,4 @@ plugins:
       - useExactTypes=false
   - local: packages/sdk-py/.venv/bin/protoc-gen-python_betterproto
     out: packages/sdk-py/src
+    strategy: all

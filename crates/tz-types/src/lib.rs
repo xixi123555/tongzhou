@@ -188,8 +188,8 @@ pub mod protojson {
             let hexes: Vec<String> =
                 serde_json::from_str(include_str!("../../../proto/conformance/act_requests.hex.json"))
                     .expect("读取规范 hex 失败");
-            assert_eq!(requests.len(), 20);
-            assert_eq!(hexes.len(), 20);
+            assert_eq!(requests.len(), 150);
+            assert_eq!(hexes.len(), 150);
             for (request, expected) in requests.iter().zip(hexes.iter()) {
                 let message: ActRequest =
                     json_to_message("tz.action.v1.ActRequest", request.clone()).expect("解析对照动作失败");
