@@ -3,6 +3,7 @@ import * as axe from 'axe-core';
 import type { ComponentType } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { composeStories } from '@storybook/react-vite';
+import * as ApprovalCardStories from '../src/stories/ApprovalCard.stories';
 import * as AvatarStories from '../src/stories/Avatar.stories';
 import * as BadgeStories from '../src/stories/Badge.stories';
 import * as ButtonStories from '../src/stories/Button.stories';
@@ -19,6 +20,7 @@ import * as ToastStories from '../src/stories/Toast.stories';
 import * as TooltipStories from '../src/stories/Tooltip.stories';
 
 const groups = [
+  ['ApprovalCard', composeStories(ApprovalCardStories)],
   ['Avatar', composeStories(AvatarStories)],
   ['Badge', composeStories(BadgeStories)],
   ['Button', composeStories(ButtonStories)],
