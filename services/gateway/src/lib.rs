@@ -19,14 +19,15 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tz_types::protojson::{json_to_message, message_to_json};
 use tz_types::tz::action::v1::{ActRequest, ActResult, Observation, ObserveRequest};
-use tz_types::tz::event::v1::SessionEvent;
+use tz_types::tz::event::v1::{ApprovalRequest, SessionEvent};
 use tz_types::tz::gateway::v1::action_service_server::{ActionService, ActionServiceServer};
 
 pub mod conformance;
 pub use conformance::ConformanceBackend;
 use tz_types::tz::gateway::v1::{
-    ActBatchRequest, ActBatchResponse, ActResponse, ObserveResponse, RequestHandoffRequest,
-    RequestHandoffResponse, StreamEventsRequest, StreamEventsResponse,
+    ActBatchRequest, ActBatchResponse, ActResponse, ListApprovalsRequest, ListApprovalsResponse,
+    ObserveResponse, RequestHandoffRequest, RequestHandoffResponse, ResolveApprovalRequest,
+    ResolveApprovalResponse, StreamEventsRequest, StreamEventsResponse,
 };
 
 /// 后端错误，映射到 HTTP 状态码与 gRPC Status。
@@ -84,6 +85,17 @@ pub trait GatewayBackend: Send {
     ) -> Result<RequestHandoffResponse, GatewayError>;
     /// 订阅会话事件的来源由后端通过 [`GatewayCore::events`] 发布。
     fn event_bus(&self) -> EventBus;
+    /// 列出待处理的审批请求；默认没有审批能力。
+    fn list_approvals(&mut self) -> Vec<ApprovalRequest> {
+        Vec::new()
+    }
+    /// 处理审批请求；默认后端不支持审批。
+    fn resolve_approval(
+        &mut self,
+        _request: ResolveApprovalRequest,
+    ) -> Result<ResolveApprovalResponse, GatewayError> {
+        Err(GatewayError::InvalidArgument("当前后端不支持审批".into()))
+    }
 }
 
 /// 进程内会话事件总线；REST SSE 与 gRPC 流都从这里订阅。
@@ -228,6 +240,8 @@ pub fn http_router(core: Arc<GatewayCore>) -> Router {
         .route("/v1/act/batch", post(act_batch))
         .route("/v1/sessions/{session_id}/handoff", post(handoff))
         .route("/v1/sessions/{session_id}/events", get(stream_events))
+        .route("/v1/approvals", get(list_approvals))
+        .route("/v1/approvals/{approval_id}/resolve", post(resolve_approval))
         .with_state(core)
 }
 
@@ -315,6 +329,33 @@ async fn handoff(
     request.session_id = session_id;
     let response = core.backend().request_handoff(request).map_err(api_error)?;
     encode_message("tz.gateway.v1.RequestHandoffResponse", &response).map_err(api_error)
+}
+
+async fn list_approvals(
+    State(core): State<Arc<GatewayCore>>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, Response> {
+    core.authorize(bearer(&headers)).map_err(api_error)?;
+    let approvals = core.backend().list_approvals();
+    encode_message("tz.gateway.v1.ListApprovalsResponse", &ListApprovalsResponse { approvals })
+        .map_err(api_error)
+}
+
+async fn resolve_approval(
+    State(core): State<Arc<GatewayCore>>,
+    headers: HeaderMap,
+    Path(approval_id): Path<String>,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, Response> {
+    core.authorize(bearer(&headers)).map_err(api_error)?;
+    let mut request: ResolveApprovalRequest =
+        decode_body("tz.gateway.v1.ResolveApprovalRequest", body).map_err(api_error)?;
+    if !request.approval_id.is_empty() && request.approval_id != approval_id {
+        return Err(api_error(GatewayError::InvalidArgument("路径与审批 ID 不一致".into())));
+    }
+    request.approval_id = approval_id;
+    let response = core.backend().resolve_approval(request).map_err(api_error)?;
+    encode_message("tz.gateway.v1.ResolveApprovalResponse", &response).map_err(api_error)
 }
 
 async fn stream_events(
@@ -450,6 +491,28 @@ impl ActionService for GrpcActionService {
             self.core.backend().request_handoff(request.into_inner()).map_err(|error| error.grpc_status())?;
         Ok(tonic::Response::new(response))
     }
+
+    async fn list_approvals(
+        &self,
+        request: tonic::Request<ListApprovalsRequest>,
+    ) -> Result<tonic::Response<ListApprovalsResponse>, tonic::Status> {
+        self.authorize(&request)?;
+        let approvals = self.core.backend().list_approvals();
+        Ok(tonic::Response::new(ListApprovalsResponse { approvals }))
+    }
+
+    async fn resolve_approval(
+        &self,
+        request: tonic::Request<ResolveApprovalRequest>,
+    ) -> Result<tonic::Response<ResolveApprovalResponse>, tonic::Status> {
+        self.authorize(&request)?;
+        let response = self
+            .core
+            .backend()
+            .resolve_approval(request.into_inner())
+            .map_err(|error| error.grpc_status())?;
+        Ok(tonic::Response::new(response))
+    }
 }
 
 /// 创建 gRPC 服务。
@@ -464,8 +527,11 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use tz_types::tz::action::v1::{ActResult, ActStatus, Observation, ObserveRequest};
     use tz_types::tz::event::v1::session_event::Event as SessionEventKind;
-    use tz_types::tz::event::v1::{SessionEndedEvent, SessionEvent};
+    use tz_types::tz::event::v1::{ApprovalRequest, SessionEndedEvent, SessionEvent};
     use tz_types::tz::gateway::v1::action_service_client::ActionServiceClient;
+    use tz_types::tz::gateway::v1::{
+        ApprovalDecision, ListApprovalsRequest, ResolveApprovalRequest, ResolveApprovalResponse,
+    };
 
     fn now_ms() -> i64 {
         std::time::SystemTime::now()
@@ -516,6 +582,45 @@ mod tests {
 
         fn event_bus(&self) -> EventBus {
             self.bus.clone()
+        }
+
+        fn list_approvals(&mut self) -> Vec<ApprovalRequest> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            vec![approval_request()]
+        }
+
+        fn resolve_approval(
+            &mut self,
+            request: ResolveApprovalRequest,
+        ) -> Result<ResolveApprovalResponse, GatewayError> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            if request.approval_id != "ap-1" {
+                return Err(GatewayError::NotFound(format!("审批不存在: {}", request.approval_id)));
+            }
+            let denied = request.decision == ApprovalDecision::Deny as i32;
+            Ok(ResolveApprovalResponse {
+                approval: Some(approval_request()),
+                act_result: Some(ActResult {
+                    status: if denied { ActStatus::Denied as i32 } else { ActStatus::Ok as i32 },
+                    message: format!("resolved:{}", request.resolver),
+                    ..Default::default()
+                }),
+            })
+        }
+    }
+
+    fn approval_request() -> ApprovalRequest {
+        ApprovalRequest {
+            approval_id: "ap-1".into(),
+            session_id: "s1".into(),
+            task_id: "t1".into(),
+            actor_display_name: "AI 助手".into(),
+            action_summary: "点击确定".into(),
+            target_summary: "设置".into(),
+            reason: "修复打印机".into(),
+            risk: 3,
+            screenshot: vec![0x89, b'P', b'N', b'G'],
+            ..Default::default()
         }
     }
 
@@ -721,5 +826,71 @@ mod tests {
         let event = receiver.recv().await.expect("没有收到事件");
         assert!(matches!(event.event, Some(SessionEventKind::SessionEnded(_))));
         assert_eq!(event_session_id(&event), Some("s1"));
+    }
+
+    #[tokio::test]
+    async fn approval_rest_and_grpc_endpoints_list_and_resolve() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let core = core(100.0, calls.clone(), EventBus::new());
+        let base = spawn_http(http_router(core.clone())).await;
+        let http = reqwest::Client::new();
+        let unauthorized = http.get(format!("{base}/v1/approvals")).send().await.expect("请求失败");
+        assert_eq!(unauthorized.status(), 401);
+        let listed: Value = http
+            .get(format!("{base}/v1/approvals"))
+            .bearer_auth("test-token")
+            .send()
+            .await
+            .expect("请求失败")
+            .json()
+            .await
+            .expect("解析失败");
+        assert_eq!(listed["approvals"][0]["approvalId"], "ap-1");
+        let resolved: Value = http
+            .post(format!("{base}/v1/approvals/ap-1/resolve"))
+            .bearer_auth("test-token")
+            .json(&serde_json::json!({"decision":"APPROVAL_DECISION_DENY","resolver":"child"}))
+            .send()
+            .await
+            .expect("请求失败")
+            .json()
+            .await
+            .expect("解析失败");
+        assert_eq!(resolved["approval"]["approvalId"], "ap-1");
+        assert_eq!(resolved["actResult"]["status"], "ACT_STATUS_DENIED");
+        assert_eq!(resolved["actResult"]["message"], "resolved:child");
+        let not_found = http
+            .post(format!("{base}/v1/approvals/missing/resolve"))
+            .bearer_auth("test-token")
+            .json(&serde_json::json!({"decision":"APPROVAL_DECISION_APPROVE","resolver":"child"}))
+            .send()
+            .await
+            .expect("请求失败");
+        assert_eq!(not_found.status(), 404);
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("绑定失败");
+        let addr = listener.local_addr().expect("缺少地址");
+        let incoming = tokio_stream::wrappers::TcpListenerStream::new(listener);
+        tokio::spawn(async move {
+            let _ = tonic::transport::Server::builder()
+                .add_service(grpc_service(core))
+                .serve_with_incoming(incoming)
+                .await;
+        });
+        let mut client = ActionServiceClient::connect(format!("http://{addr}")).await.expect("连接失败");
+        let mut request = tonic::Request::new(ListApprovalsRequest {});
+        request.metadata_mut().insert("authorization", "Bearer test-token".parse().unwrap());
+        let listed = client.list_approvals(request).await.expect("gRPC 列表失败").into_inner();
+        assert_eq!(listed.approvals.len(), 1);
+        let mut request = tonic::Request::new(ResolveApprovalRequest {
+            approval_id: "ap-1".into(),
+            decision: ApprovalDecision::Approve as i32,
+            resolver: "child".into(),
+            strong_auth: true,
+        });
+        request.metadata_mut().insert("authorization", "Bearer test-token".parse().unwrap());
+        let resolved = client.resolve_approval(request).await.expect("gRPC 审批失败").into_inner();
+        assert_eq!(resolved.approval.expect("缺少审批").approval_id, "ap-1");
+        assert_eq!(resolved.act_result.expect("缺少动作结果").status, ActStatus::Ok as i32);
     }
 }

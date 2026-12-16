@@ -50,6 +50,34 @@ message RequestHandoffResponse {
   bool accepted = 1;
 }
 
+// 人工审批决定（P4-3）。
+enum ApprovalDecision {
+  APPROVAL_DECISION_UNSPECIFIED = 0;
+  APPROVAL_DECISION_APPROVE = 1;
+  APPROVAL_DECISION_DENY = 2;
+  APPROVAL_DECISION_APPROVE_SAME_KIND = 3;
+}
+
+// 列出待处理审批请求。
+message ListApprovalsRequest {}
+
+message ListApprovalsResponse {
+  repeated tz.event.v1.ApprovalRequest approvals = 1;
+}
+
+// 处理审批请求；批准后网关会恢复原动作并返回其执行结果。
+message ResolveApprovalRequest {
+  string approval_id = 1;
+  ApprovalDecision decision = 2;
+  string resolver = 3;
+  bool strong_auth = 4;
+}
+
+message ResolveApprovalResponse {
+  tz.event.v1.ApprovalRequest approval = 1;
+  tz.action.v1.ActResult act_result = 2;
+}
+
 // AI 执行层统一 gRPC 接口（REST 网关提供等价 JSON 端点）。
 service ActionService {
   rpc Observe(tz.action.v1.ObserveRequest) returns (ObserveResponse);
@@ -57,4 +85,6 @@ service ActionService {
   rpc ActBatch(ActBatchRequest) returns (ActBatchResponse);
   rpc StreamEvents(StreamEventsRequest) returns (stream StreamEventsResponse);
   rpc RequestHandoff(RequestHandoffRequest) returns (RequestHandoffResponse);
+  rpc ListApprovals(ListApprovalsRequest) returns (ListApprovalsResponse);
+  rpc ResolveApproval(ResolveApprovalRequest) returns (ResolveApprovalResponse);
 }

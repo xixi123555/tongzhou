@@ -8,11 +8,57 @@
 import { BinaryReader, BinaryWriter } from "@bufbuild/protobuf/wire";
 import { ActRequest, ActResult } from "../../action/v1/action";
 import { Observation } from "../../action/v1/observation";
-import { SessionEvent } from "../../event/v1/events";
+import { ApprovalRequest, SessionEvent } from "../../event/v1/events";
 
 export const protobufPackage = "tz.gateway.v1";
 
 export const protobufFileName = "tz/gateway/v1/action_service.proto";
+
+/** 人工审批决定（P4-3）。 */
+export enum ApprovalDecision {
+  APPROVAL_DECISION_UNSPECIFIED = 0,
+  APPROVAL_DECISION_APPROVE = 1,
+  APPROVAL_DECISION_DENY = 2,
+  APPROVAL_DECISION_APPROVE_SAME_KIND = 3,
+  UNRECOGNIZED = -1,
+}
+
+export function approvalDecisionFromJSON(object: any): ApprovalDecision {
+  switch (object) {
+    case 0:
+    case "APPROVAL_DECISION_UNSPECIFIED":
+      return ApprovalDecision.APPROVAL_DECISION_UNSPECIFIED;
+    case 1:
+    case "APPROVAL_DECISION_APPROVE":
+      return ApprovalDecision.APPROVAL_DECISION_APPROVE;
+    case 2:
+    case "APPROVAL_DECISION_DENY":
+      return ApprovalDecision.APPROVAL_DECISION_DENY;
+    case 3:
+    case "APPROVAL_DECISION_APPROVE_SAME_KIND":
+      return ApprovalDecision.APPROVAL_DECISION_APPROVE_SAME_KIND;
+    case -1:
+    case "UNRECOGNIZED":
+    default:
+      return ApprovalDecision.UNRECOGNIZED;
+  }
+}
+
+export function approvalDecisionToJSON(object: ApprovalDecision): string {
+  switch (object) {
+    case ApprovalDecision.APPROVAL_DECISION_UNSPECIFIED:
+      return "APPROVAL_DECISION_UNSPECIFIED";
+    case ApprovalDecision.APPROVAL_DECISION_APPROVE:
+      return "APPROVAL_DECISION_APPROVE";
+    case ApprovalDecision.APPROVAL_DECISION_DENY:
+      return "APPROVAL_DECISION_DENY";
+    case ApprovalDecision.APPROVAL_DECISION_APPROVE_SAME_KIND:
+      return "APPROVAL_DECISION_APPROVE_SAME_KIND";
+    case ApprovalDecision.UNRECOGNIZED:
+    default:
+      return "UNRECOGNIZED";
+  }
+}
 
 /** 观测响应。 */
 export interface ObserveResponse {
@@ -56,6 +102,27 @@ export interface RequestHandoffRequest {
 /** 请求人工接管响应。 */
 export interface RequestHandoffResponse {
   accepted: boolean;
+}
+
+/** 列出待处理审批请求。 */
+export interface ListApprovalsRequest {
+}
+
+export interface ListApprovalsResponse {
+  approvals: ApprovalRequest[];
+}
+
+/** 处理审批请求；批准后网关会恢复原动作并返回其执行结果。 */
+export interface ResolveApprovalRequest {
+  approvalId: string;
+  decision: ApprovalDecision;
+  resolver: string;
+  strongAuth: boolean;
+}
+
+export interface ResolveApprovalResponse {
+  approval: ApprovalRequest | undefined;
+  actResult: ActResult | undefined;
 }
 
 function createBaseObserveResponse(): ObserveResponse {
@@ -686,6 +753,347 @@ export const RequestHandoffResponse: MessageFns<RequestHandoffResponse> = {
   fromPartial(object: DeepPartial<RequestHandoffResponse>): RequestHandoffResponse {
     const message = createBaseRequestHandoffResponse();
     message.accepted = object.accepted ?? false;
+    return message;
+  },
+};
+
+function createBaseListApprovalsRequest(): ListApprovalsRequest {
+  return {};
+}
+
+export const ListApprovalsRequest: MessageFns<ListApprovalsRequest> = {
+  encode(_: ListApprovalsRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ListApprovalsRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseListApprovalsRequest();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(_: any): ListApprovalsRequest {
+    return {};
+  },
+
+  toJSON(_: ListApprovalsRequest): unknown {
+    const obj: any = {};
+    return obj;
+  },
+
+  create(base?: DeepPartial<ListApprovalsRequest>): ListApprovalsRequest {
+    return ListApprovalsRequest.fromPartial(base ?? {});
+  },
+  fromPartial(_: DeepPartial<ListApprovalsRequest>): ListApprovalsRequest {
+    const message = createBaseListApprovalsRequest();
+    return message;
+  },
+};
+
+function createBaseListApprovalsResponse(): ListApprovalsResponse {
+  return { approvals: [] };
+}
+
+export const ListApprovalsResponse: MessageFns<ListApprovalsResponse> = {
+  encode(message: ListApprovalsResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    for (const v of message.approvals) {
+      ApprovalRequest.encode(v!, writer.uint32(10).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ListApprovalsResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseListApprovalsResponse();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.approvals.push(ApprovalRequest.decode(reader, reader.uint32()));
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): ListApprovalsResponse {
+    return {
+      approvals: globalThis.Array.isArray(object?.approvals)
+        ? object.approvals.map((e: any) => ApprovalRequest.fromJSON(e))
+        : [],
+    };
+  },
+
+  toJSON(message: ListApprovalsResponse): unknown {
+    const obj: any = {};
+    if (message.approvals?.length) {
+      obj.approvals = message.approvals.map((e) => ApprovalRequest.toJSON(e));
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ListApprovalsResponse>): ListApprovalsResponse {
+    return ListApprovalsResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ListApprovalsResponse>): ListApprovalsResponse {
+    const message = createBaseListApprovalsResponse();
+    message.approvals = object.approvals?.map((e) => ApprovalRequest.fromPartial(e)) || [];
+    return message;
+  },
+};
+
+function createBaseResolveApprovalRequest(): ResolveApprovalRequest {
+  return { approvalId: "", decision: 0, resolver: "", strongAuth: false };
+}
+
+export const ResolveApprovalRequest: MessageFns<ResolveApprovalRequest> = {
+  encode(message: ResolveApprovalRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.approvalId !== "") {
+      writer.uint32(10).string(message.approvalId);
+    }
+    if (message.decision !== 0) {
+      writer.uint32(16).int32(message.decision);
+    }
+    if (message.resolver !== "") {
+      writer.uint32(26).string(message.resolver);
+    }
+    if (message.strongAuth !== false) {
+      writer.uint32(32).bool(message.strongAuth);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ResolveApprovalRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseResolveApprovalRequest();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.approvalId = reader.string();
+            continue;
+          }
+          case 2: {
+            if (tag !== 16) {
+              break;
+            }
+
+            message.decision = reader.int32() as any;
+            continue;
+          }
+          case 3: {
+            if (tag !== 26) {
+              break;
+            }
+
+            message.resolver = reader.string();
+            continue;
+          }
+          case 4: {
+            if (tag !== 32) {
+              break;
+            }
+
+            message.strongAuth = reader.bool();
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): ResolveApprovalRequest {
+    return {
+      approvalId: isSet(object.approvalId)
+        ? globalThis.String(object.approvalId)
+        : isSet(object.approval_id)
+        ? globalThis.String(object.approval_id)
+        : "",
+      decision: isSet(object.decision) ? approvalDecisionFromJSON(object.decision) : 0,
+      resolver: isSet(object.resolver) ? globalThis.String(object.resolver) : "",
+      strongAuth: isSet(object.strongAuth)
+        ? globalThis.Boolean(object.strongAuth)
+        : isSet(object.strong_auth)
+        ? globalThis.Boolean(object.strong_auth)
+        : false,
+    };
+  },
+
+  toJSON(message: ResolveApprovalRequest): unknown {
+    const obj: any = {};
+    if (message.approvalId !== "") {
+      obj.approvalId = message.approvalId;
+    }
+    if (message.decision !== 0) {
+      obj.decision = approvalDecisionToJSON(message.decision);
+    }
+    if (message.resolver !== "") {
+      obj.resolver = message.resolver;
+    }
+    if (message.strongAuth !== false) {
+      obj.strongAuth = message.strongAuth;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ResolveApprovalRequest>): ResolveApprovalRequest {
+    return ResolveApprovalRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ResolveApprovalRequest>): ResolveApprovalRequest {
+    const message = createBaseResolveApprovalRequest();
+    message.approvalId = object.approvalId ?? "";
+    message.decision = object.decision ?? 0;
+    message.resolver = object.resolver ?? "";
+    message.strongAuth = object.strongAuth ?? false;
+    return message;
+  },
+};
+
+function createBaseResolveApprovalResponse(): ResolveApprovalResponse {
+  return { approval: undefined, actResult: undefined };
+}
+
+export const ResolveApprovalResponse: MessageFns<ResolveApprovalResponse> = {
+  encode(message: ResolveApprovalResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.approval !== undefined) {
+      ApprovalRequest.encode(message.approval, writer.uint32(10).fork()).join();
+    }
+    if (message.actResult !== undefined) {
+      ActResult.encode(message.actResult, writer.uint32(18).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ResolveApprovalResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseResolveApprovalResponse();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.approval = ApprovalRequest.decode(reader, reader.uint32());
+            continue;
+          }
+          case 2: {
+            if (tag !== 18) {
+              break;
+            }
+
+            message.actResult = ActResult.decode(reader, reader.uint32());
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): ResolveApprovalResponse {
+    return {
+      approval: isSet(object.approval) ? ApprovalRequest.fromJSON(object.approval) : undefined,
+      actResult: isSet(object.actResult)
+        ? ActResult.fromJSON(object.actResult)
+        : isSet(object.act_result)
+        ? ActResult.fromJSON(object.act_result)
+        : undefined,
+    };
+  },
+
+  toJSON(message: ResolveApprovalResponse): unknown {
+    const obj: any = {};
+    if (message.approval !== undefined) {
+      obj.approval = ApprovalRequest.toJSON(message.approval);
+    }
+    if (message.actResult !== undefined) {
+      obj.actResult = ActResult.toJSON(message.actResult);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ResolveApprovalResponse>): ResolveApprovalResponse {
+    return ResolveApprovalResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ResolveApprovalResponse>): ResolveApprovalResponse {
+    const message = createBaseResolveApprovalResponse();
+    message.approval = (object.approval !== undefined && object.approval !== null)
+      ? ApprovalRequest.fromPartial(object.approval)
+      : undefined;
+    message.actResult = (object.actResult !== undefined && object.actResult !== null)
+      ? ActResult.fromPartial(object.actResult)
+      : undefined;
     return message;
   },
 };

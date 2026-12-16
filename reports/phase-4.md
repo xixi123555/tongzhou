@@ -2,6 +2,7 @@
 
 - 提交：见 git 历史（本轮 P4-1）
 - 已完成：
+  - 审批网络端点（本轮）：gateway 新增 ListApprovals/ResolveApproval REST+gRPC 与 ApprovalDecision，LocalActionBackend 实现；REST/gRPC 测试通过；前端/通知未接。
   - 审批事件（本轮）：LocalActionBackend 挂载 ApprovalStore，act 后把 ApprovalRequested/ApprovalResolved 发布到事件总线，并提供本机 resolve_approval；网络端点/UI 未接。
   - 审批恢复执行（本轮）：ActionEngine.resolve_approval 接入 ApprovalStore，批准后自动重放、拒绝写 DENIED 审计且不注入；审批事件流/通知未做。
   - C2.4 审批草稿基准（本轮）：ActionEngine 接入 ApprovalStore 自动创建审批请求（含截图/高亮/谁/做什么/在哪/为什么）；100 个场景完整度 100%；审批后恢复执行未实现。

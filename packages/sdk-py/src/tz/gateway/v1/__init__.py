@@ -25,6 +25,15 @@ if TYPE_CHECKING:
     from grpclib.metadata import Deadline
 
 
+class ApprovalDecision(betterproto.Enum):
+    """人工审批决定（P4-3）。"""
+
+    UNSPECIFIED = 0
+    APPROVE = 1
+    DENY = 2
+    APPROVE_SAME_KIND = 3
+
+
 @dataclass(eq=False, repr=False)
 class ObserveResponse(betterproto.Message):
     """观测响应。"""
@@ -83,6 +92,34 @@ class RequestHandoffResponse(betterproto.Message):
     """请求人工接管响应。"""
 
     accepted: bool = betterproto.bool_field(1)
+
+
+@dataclass(eq=False, repr=False)
+class ListApprovalsRequest(betterproto.Message):
+    """列出待处理审批请求。"""
+
+    pass
+
+
+@dataclass(eq=False, repr=False)
+class ListApprovalsResponse(betterproto.Message):
+    approvals: List["__event_v1__.ApprovalRequest"] = betterproto.message_field(1)
+
+
+@dataclass(eq=False, repr=False)
+class ResolveApprovalRequest(betterproto.Message):
+    """处理审批请求；批准后网关会恢复原动作并返回其执行结果。"""
+
+    approval_id: str = betterproto.string_field(1)
+    decision: "ApprovalDecision" = betterproto.enum_field(2)
+    resolver: str = betterproto.string_field(3)
+    strong_auth: bool = betterproto.bool_field(4)
+
+
+@dataclass(eq=False, repr=False)
+class ResolveApprovalResponse(betterproto.Message):
+    approval: "__event_v1__.ApprovalRequest" = betterproto.message_field(1)
+    act_result: "__action_v1__.ActResult" = betterproto.message_field(2)
 
 
 class ActionServiceStub(betterproto.ServiceStub):
@@ -172,6 +209,40 @@ class ActionServiceStub(betterproto.ServiceStub):
             metadata=metadata,
         )
 
+    async def list_approvals(
+        self,
+        list_approvals_request: "ListApprovalsRequest",
+        *,
+        timeout: Optional[float] = None,
+        deadline: Optional["Deadline"] = None,
+        metadata: Optional["MetadataLike"] = None
+    ) -> "ListApprovalsResponse":
+        return await self._unary_unary(
+            "/tz.gateway.v1.ActionService/ListApprovals",
+            list_approvals_request,
+            ListApprovalsResponse,
+            timeout=timeout,
+            deadline=deadline,
+            metadata=metadata,
+        )
+
+    async def resolve_approval(
+        self,
+        resolve_approval_request: "ResolveApprovalRequest",
+        *,
+        timeout: Optional[float] = None,
+        deadline: Optional["Deadline"] = None,
+        metadata: Optional["MetadataLike"] = None
+    ) -> "ResolveApprovalResponse":
+        return await self._unary_unary(
+            "/tz.gateway.v1.ActionService/ResolveApproval",
+            resolve_approval_request,
+            ResolveApprovalResponse,
+            timeout=timeout,
+            deadline=deadline,
+            metadata=metadata,
+        )
+
 
 class ActionServiceBase(ServiceBase):
 
@@ -199,6 +270,16 @@ class ActionServiceBase(ServiceBase):
     async def request_handoff(
         self, request_handoff_request: "RequestHandoffRequest"
     ) -> "RequestHandoffResponse":
+        raise grpclib.GRPCError(grpclib.const.Status.UNIMPLEMENTED)
+
+    async def list_approvals(
+        self, list_approvals_request: "ListApprovalsRequest"
+    ) -> "ListApprovalsResponse":
+        raise grpclib.GRPCError(grpclib.const.Status.UNIMPLEMENTED)
+
+    async def resolve_approval(
+        self, resolve_approval_request: "ResolveApprovalRequest"
+    ) -> "ResolveApprovalResponse":
         raise grpclib.GRPCError(grpclib.const.Status.UNIMPLEMENTED)
 
     async def __rpc_observe(
@@ -241,6 +322,22 @@ class ActionServiceBase(ServiceBase):
         response = await self.request_handoff(request)
         await stream.send_message(response)
 
+    async def __rpc_list_approvals(
+        self,
+        stream: "grpclib.server.Stream[ListApprovalsRequest, ListApprovalsResponse]",
+    ) -> None:
+        request = await stream.recv_message()
+        response = await self.list_approvals(request)
+        await stream.send_message(response)
+
+    async def __rpc_resolve_approval(
+        self,
+        stream: "grpclib.server.Stream[ResolveApprovalRequest, ResolveApprovalResponse]",
+    ) -> None:
+        request = await stream.recv_message()
+        response = await self.resolve_approval(request)
+        await stream.send_message(response)
+
     def __mapping__(self) -> Dict[str, grpclib.const.Handler]:
         return {
             "/tz.gateway.v1.ActionService/Observe": grpclib.const.Handler(
@@ -272,5 +369,17 @@ class ActionServiceBase(ServiceBase):
                 grpclib.const.Cardinality.UNARY_UNARY,
                 RequestHandoffRequest,
                 RequestHandoffResponse,
+            ),
+            "/tz.gateway.v1.ActionService/ListApprovals": grpclib.const.Handler(
+                self.__rpc_list_approvals,
+                grpclib.const.Cardinality.UNARY_UNARY,
+                ListApprovalsRequest,
+                ListApprovalsResponse,
+            ),
+            "/tz.gateway.v1.ActionService/ResolveApproval": grpclib.const.Handler(
+                self.__rpc_resolve_approval,
+                grpclib.const.Cardinality.UNARY_UNARY,
+                ResolveApprovalRequest,
+                ResolveApprovalResponse,
             ),
         }

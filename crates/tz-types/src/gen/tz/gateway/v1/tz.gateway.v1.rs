@@ -56,5 +56,66 @@ pub struct RequestHandoffResponse {
     #[prost(bool, tag = "1")]
     pub accepted: bool,
 }
+/// 列出待处理审批请求。
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListApprovalsRequest {
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListApprovalsResponse {
+    #[prost(message, repeated, tag = "1")]
+    pub approvals: ::prost::alloc::vec::Vec<super::super::event::v1::ApprovalRequest>,
+}
+/// 处理审批请求；批准后网关会恢复原动作并返回其执行结果。
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ResolveApprovalRequest {
+    #[prost(string, tag = "1")]
+    pub approval_id: ::prost::alloc::string::String,
+    #[prost(enumeration = "ApprovalDecision", tag = "2")]
+    pub decision: i32,
+    #[prost(string, tag = "3")]
+    pub resolver: ::prost::alloc::string::String,
+    #[prost(bool, tag = "4")]
+    pub strong_auth: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ResolveApprovalResponse {
+    #[prost(message, optional, tag = "1")]
+    pub approval: ::core::option::Option<super::super::event::v1::ApprovalRequest>,
+    #[prost(message, optional, tag = "2")]
+    pub act_result: ::core::option::Option<super::super::action::v1::ActResult>,
+}
+/// 人工审批决定（P4-3）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ApprovalDecision {
+    Unspecified = 0,
+    Approve = 1,
+    Deny = 2,
+    ApproveSameKind = 3,
+}
+impl ApprovalDecision {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "APPROVAL_DECISION_UNSPECIFIED",
+            Self::Approve => "APPROVAL_DECISION_APPROVE",
+            Self::Deny => "APPROVAL_DECISION_DENY",
+            Self::ApproveSameKind => "APPROVAL_DECISION_APPROVE_SAME_KIND",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "APPROVAL_DECISION_UNSPECIFIED" => Some(Self::Unspecified),
+            "APPROVAL_DECISION_APPROVE" => Some(Self::Approve),
+            "APPROVAL_DECISION_DENY" => Some(Self::Deny),
+            "APPROVAL_DECISION_APPROVE_SAME_KIND" => Some(Self::ApproveSameKind),
+            _ => None,
+        }
+    }
+}
 include!("tz.gateway.v1.tonic.rs");
 // @@protoc_insertion_point(module)

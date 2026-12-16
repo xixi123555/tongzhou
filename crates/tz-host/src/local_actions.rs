@@ -13,7 +13,10 @@ use tz_guard::{ApprovalDecision, ApprovalEvent, ApprovalStore, GrantTemplate};
 use tz_types::tz::action::v1::{ActRequest, ActResult, Observation, ObserveRequest};
 use tz_types::tz::event::v1::session_event::Event as SessionEventKind;
 use tz_types::tz::event::v1::{HandoffReason, HandoffRequestedEvent, SessionEvent};
-use tz_types::tz::gateway::v1::{RequestHandoffRequest, RequestHandoffResponse};
+use tz_types::tz::gateway::v1::{
+    ApprovalDecision as ProtoApprovalDecision, RequestHandoffRequest, RequestHandoffResponse,
+    ResolveApprovalRequest, ResolveApprovalResponse,
+};
 use tz_types::tz::session::v1::ActorType;
 
 fn now_ms() -> i64 {
@@ -65,7 +68,7 @@ impl LocalActionBackend {
     }
 
     /// 处理审批并恢复/拒绝原动作（仅本机调用；REST/gRPC 端点由后续网关接入）。
-    pub fn resolve_approval(
+    pub fn resolve_approval_local(
         &self,
         approval_id: &str,
         decision: ApprovalDecision,
@@ -151,6 +154,37 @@ impl GatewayBackend for LocalActionBackend {
 
     fn event_bus(&self) -> EventBus {
         self.bus.clone()
+    }
+
+    fn list_approvals(&mut self) -> Vec<tz_types::tz::event::v1::ApprovalRequest> {
+        let store = self.approvals.lock().unwrap_or_else(|error| error.into_inner());
+        store.pending(now_ms()).into_iter().cloned().collect()
+    }
+
+    fn resolve_approval(
+        &mut self,
+        request: ResolveApprovalRequest,
+    ) -> Result<ResolveApprovalResponse, GatewayError> {
+        let decision = match ProtoApprovalDecision::try_from(request.decision) {
+            Ok(ProtoApprovalDecision::Approve) => ApprovalDecision::Approve,
+            Ok(ProtoApprovalDecision::Deny) => ApprovalDecision::Deny,
+            Ok(ProtoApprovalDecision::ApproveSameKind) => ApprovalDecision::ApproveSameKind,
+            _ => return Err(GatewayError::InvalidArgument("审批决定无效".into())),
+        };
+        let act_result = self
+            .resolve_approval_local(&request.approval_id, decision, &request.resolver, request.strong_auth)
+            .map_err(|error| {
+                if error.contains("找不到") || error.contains("未找到") {
+                    GatewayError::NotFound(error)
+                } else {
+                    GatewayError::InvalidArgument(error)
+                }
+            })?;
+        let approval = {
+            let store = self.approvals.lock().unwrap_or_else(|error| error.into_inner());
+            store.request(&request.approval_id).cloned()
+        };
+        Ok(ResolveApprovalResponse { approval, act_result })
     }
 }
 
