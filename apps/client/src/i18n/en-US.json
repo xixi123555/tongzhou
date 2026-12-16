@@ -62,5 +62,14 @@
   "tasks.back": "Back",
   "tasks.refresh": "Refresh",
   "tasks.loading": "Loading tasks…",
-  "tasks.loadFailed": "Could not load tasks"
+  "tasks.loadFailed": "Could not load tasks",
+  "home.parent": "Parent",
+  "parent.title": "Parent help",
+  "parent.back": "Back",
+  "parent.boundDevice": "Bound device: {deviceId}",
+  "parent.speechUnavailable": "Speech recognition is not available in this browser; ask family for remote help",
+  "parent.speechFailed": "Speech recognition failed",
+  "parent.empty": "I did not hear your problem. Please try again.",
+  "parent.taskQueued": "Help request sent (task {taskId}). Please wait…",
+  "parent.typeFallback": "You can also type your problem here"
 }

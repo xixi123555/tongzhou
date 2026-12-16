@@ -17,9 +17,10 @@ import type { DesktopHostSnapshot, DesktopPermissionStatus, PermissionKind } fro
 export interface HomePageProps {
   onConnect: (deviceId: string, accessCode: string) => void;
   onOpenTasks?: () => void;
+  onOpenParent?: () => void;
 }
 
-export function HomePage({ onConnect, onOpenTasks }: HomePageProps) {
+export function HomePage({ onConnect, onOpenTasks, onOpenParent }: HomePageProps) {
   const [deviceId, setDeviceId] = useState('');
   const [accessCode, setAccessCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -131,6 +132,11 @@ export function HomePage({ onConnect, onOpenTasks }: HomePageProps) {
             {onOpenTasks && (
               <Button variant="secondary" size="sm" onClick={onOpenTasks}>
                 {t('home.tasks')}
+              </Button>
+            )}
+            {onOpenParent && (
+              <Button variant="secondary" size="sm" onClick={onOpenParent}>
+                {t('home.parent')}
               </Button>
             )}
             <IconButton

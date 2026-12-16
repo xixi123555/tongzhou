@@ -62,5 +62,14 @@
   "tasks.back": "返回首页",
   "tasks.refresh": "刷新",
   "tasks.loading": "正在加载任务…",
-  "tasks.loadFailed": "任务加载失败"
+  "tasks.loadFailed": "任务加载失败",
+  "home.parent": "父母端",
+  "parent.title": "父母求助",
+  "parent.back": "返回首页",
+  "parent.boundDevice": "绑定设备：{deviceId}",
+  "parent.speechUnavailable": "当前浏览器不支持语音识别，可以请家人远程协助",
+  "parent.speechFailed": "语音识别失败",
+  "parent.empty": "没有听到你的问题，请再试一次",
+  "parent.taskQueued": "已发送求助（任务 {taskId}），请稍等…",
+  "parent.typeFallback": "也可以在这里打字告诉我"
 }
