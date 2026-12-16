@@ -4,6 +4,8 @@
 //! 接收端按 `base_snapshot_id` 校验连续性并维护 `MirrorTree`，可直接用于镜像展示与
 //! 移动端重排。HYBRID 模式的低码率视频由视频通道承载，本模块负责 semantic 通道。
 
+pub mod reflow;
+
 use prost::Message;
 use std::collections::{BTreeMap, HashMap};
 use tz_types::tz::action::v1::{Element, Observation};
@@ -14,6 +16,8 @@ use tz_types::tz::semantic::v1::{SemanticFrame, UiTreeDelta};
 /// 解压后允许的最大字节数，防止压缩炸弹。
 pub const MAX_DECOMPRESSED_BYTES: usize = 16 * 1024 * 1024;
 const ZSTD_LEVEL: i32 = 3;
+
+pub use reflow::{build_reflow_view, ReflowAction, ReflowActionKind, ReflowCard, ReflowSection, ReflowView};
 
 /// 语义帧类型。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
