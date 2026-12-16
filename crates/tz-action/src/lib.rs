@@ -11,8 +11,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tz_audit::AuditChain;
 use tz_guard::{
-    ApprovalContext, ApprovalDraft, ApprovalStore, GrantStore, GrantTemplate, PolicyDecision, PolicyEngine,
-    RiskAssessment, RiskClassifier,
+    ApprovalContext, ApprovalDecision, ApprovalDraft, ApprovalStore, GrantStore, GrantTemplate,
+    PolicyDecision, PolicyEngine, RiskAssessment, RiskClassifier,
 };
 use tz_input::{key_event, pointer_button, pointer_move, pointer_wheel, text_input, InputInjector};
 use tz_perception::SnapshotStore;
@@ -271,6 +271,8 @@ pub enum GuardVerdict {
 /// 动作守卫接口；生产实现见 [`LocalGuard`]。
 pub trait ActionGuard: Send {
     fn check(&mut self, request: &GuardRequest) -> GuardVerdict;
+    /// 审批结果生效/失效时通知守卫（默认无操作，测试替身与 LocalGuard 可覆盖）。
+    fn apply_approval(&mut self, _granted: bool, _strong_auth: bool) {}
 }
 
 /// 使用 tz-guard 策略引擎 + 授权 + 风险分级的本地守卫。
@@ -327,6 +329,10 @@ impl LocalGuard {
 }
 
 impl ActionGuard for LocalGuard {
+    fn apply_approval(&mut self, granted: bool, strong_auth: bool) {
+        self.approval = ApprovalContext { granted, strong_auth };
+    }
+
     fn check(&mut self, request: &GuardRequest) -> GuardVerdict {
         let risk_context = tz_guard::RiskContext {
             action_kind: request.action_kind.clone(),
@@ -389,6 +395,7 @@ pub struct ActionEngine {
     audit: Option<AuditChain>,
     actor: Option<Participant>,
     approvals: Option<Arc<Mutex<ApprovalStore>>>,
+    pending_actions: HashMap<String, ActRequest>,
 }
 
 impl ActionEngine {
@@ -408,6 +415,7 @@ impl ActionEngine {
             audit: None,
             actor: None,
             approvals: None,
+            pending_actions: HashMap::new(),
         }
     }
 
@@ -743,6 +751,7 @@ impl ActionEngine {
                             Ok(approval) => {
                                 approval_note = format!("（审批 ID: {}）", approval.approval_id);
                                 suggestions.push(format!("approval:{}", approval.approval_id));
+                                self.pending_actions.insert(approval.approval_id.clone(), request.clone());
                             }
                             Err(error) => approval_note = format!("（审批请求创建失败: {error}）"),
                         }
@@ -823,6 +832,59 @@ impl ActionEngine {
                         result
                     }
                 }
+            }
+        }
+    }
+
+    /// 处理审批结果：批准后自动恢复原动作（先通知守卫本次审批），拒绝时返回 DENIED；
+    /// 需要先通过 `with_approval_store` 接入与创建审批时相同的存储。
+    pub fn resolve_approval(
+        &mut self,
+        approval_id: &str,
+        decision: ApprovalDecision,
+        resolver: &str,
+        strong_auth: bool,
+        now_ms: i64,
+    ) -> Result<Option<ActResult>, String> {
+        let store = self.approvals.clone().ok_or_else(|| "未接入审批存储".to_string())?;
+        let store_guard = store.lock().unwrap_or_else(|error| error.into_inner());
+        let request_snapshot = store_guard.request(approval_id).cloned();
+        drop(store_guard);
+        let resolved = store
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .resolve(approval_id, decision.clone(), resolver, strong_auth, now_ms)
+            .map_err(|error| error.to_string())?;
+        let _ = resolved;
+        match decision {
+            ApprovalDecision::Approve | ApprovalDecision::ApproveSameKind => {
+                let Some(request) = self.pending_actions.remove(approval_id) else {
+                    return Err(format!("找不到待恢复动作: {approval_id}"));
+                };
+                self.guard.apply_approval(true, strong_auth);
+                let result = self.act(request);
+                self.guard.apply_approval(false, false);
+                Ok(Some(result))
+            }
+            ApprovalDecision::Deny => {
+                let Some(request) = self.pending_actions.remove(approval_id) else {
+                    return Err(format!("找不到待处理动作: {approval_id}"));
+                };
+                let risk = request_snapshot
+                    .and_then(|approval| RiskLevel::try_from(approval.risk).ok())
+                    .unwrap_or(RiskLevel::RiskUnspecified);
+                let audit_id = self.append_audit(&request, "APPROVAL", "DENIED");
+                let mut result = self.result(
+                    &request,
+                    Instant::now(),
+                    ActStatus::Denied,
+                    format!("审批被拒绝（{resolver}）"),
+                    risk,
+                    None,
+                    vec![],
+                );
+                result.audit_record_id = audit_id.unwrap_or_default();
+                Ok(Some(result))
             }
         }
     }
@@ -1992,6 +2054,75 @@ mod tests {
         assert!(!request.actor_display_name.is_empty());
         assert!(!request.screenshot.is_empty());
         assert!(request.highlight.is_some());
+    }
+
+    struct SwitchableGuard {
+        approved: bool,
+    }
+    impl ActionGuard for SwitchableGuard {
+        fn check(&mut self, _request: &GuardRequest) -> GuardVerdict {
+            if self.approved {
+                GuardVerdict::Allow { risk: RiskLevel::High, reasons: vec![] }
+            } else {
+                GuardVerdict::RequiresApproval { risk: RiskLevel::High, reasons: vec!["需要审批".into()] }
+            }
+        }
+        fn apply_approval(&mut self, granted: bool, _strong_auth: bool) {
+            self.approved = granted;
+        }
+    }
+
+    #[test]
+    fn resolve_approval_approves_replays_and_denies_without_injection() {
+        let make_engine = || {
+            let mut observation = observation("确定", None);
+            observation.screenshot = vec![0x89, b'P', b'N', b'G'];
+            let snapshot_id = observation.snapshot_id.clone();
+            let log = EventLog::new();
+            let calls = Arc::new(Mutex::new(Vec::new()));
+            let store = Arc::new(Mutex::new(ApprovalStore::new()));
+            let engine = ActionEngine::new(
+                Box::new(ScriptedProvider::new(vec![observation.clone(), observation])),
+                Box::new(NullInjector::with_log(log.clone())),
+                Box::new(FakePlatform { clipboard: String::new(), calls }),
+                Box::new(SwitchableGuard { approved: false }),
+            )
+            .with_approval_store(store.clone());
+            (engine, store, log, snapshot_id)
+        };
+
+        let (mut engine, store, log, snapshot_id) = make_engine();
+        let pending = engine.act(click_ref(&snapshot_id, "e1"));
+        assert_eq!(pending.status, ActStatus::PendingApproval as i32);
+        let approval_id = pending
+            .suggestions
+            .iter()
+            .find_map(|suggestion| suggestion.strip_prefix("approval:"))
+            .expect("缺少审批 ID")
+            .to_owned();
+        assert!(log.snapshot().is_empty(), "待审批动作不应提前注入");
+        let resumed = engine
+            .resolve_approval(&approval_id, ApprovalDecision::Approve, "child", false, now_ms())
+            .expect("处理审批失败")
+            .expect("缺少恢复结果");
+        assert_eq!(resumed.status, ActStatus::Ok as i32, "批准后重放失败：{}", resumed.message);
+        assert!(!log.snapshot().is_empty(), "批准后应执行原动作");
+        assert!(store.lock().unwrap().pending(now_ms()).is_empty());
+
+        let (mut engine, _store, log, snapshot_id) = make_engine();
+        let pending = engine.act(click_ref(&snapshot_id, "e1"));
+        let approval_id = pending
+            .suggestions
+            .iter()
+            .find_map(|suggestion| suggestion.strip_prefix("approval:"))
+            .expect("缺少审批 ID")
+            .to_owned();
+        let denied = engine
+            .resolve_approval(&approval_id, ApprovalDecision::Deny, "child", false, now_ms())
+            .expect("处理拒绝失败")
+            .expect("缺少拒绝结果");
+        assert_eq!(denied.status, ActStatus::Denied as i32);
+        assert!(log.snapshot().is_empty(), "拒绝后不应注入");
     }
 }
 
