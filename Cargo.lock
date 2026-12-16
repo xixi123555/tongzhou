@@ -6541,6 +6541,7 @@ version = "0.1.0"
 dependencies = [
  "prost",
  "rtc",
+ "serde",
  "tz-types",
 ]
 

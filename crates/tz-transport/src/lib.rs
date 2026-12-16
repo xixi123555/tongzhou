@@ -4,6 +4,8 @@
 //! 媒体协商参数或消息格式。P1 已启用 `control`（可靠有序）与 `input`（低延迟）通道，
 //! `file`/`semantic`/`event` 通道在后续阶段接入。
 
+pub mod adaptation;
+
 use prost::Message;
 use rtc::peer_connection::configuration::media_engine::MIME_TYPE_H264;
 use rtc::rtp_transceiver::rtp_sender::{RTCPFeedback, RTCRtpCodec, RTCRtpCodecParameters};

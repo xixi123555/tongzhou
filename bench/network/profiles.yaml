@@ -1,0 +1,27 @@
+# 方案 9.2 网络配置（带宽单位 kbps；丢包为 0~1 比例；RTT/抖动单位 ms）
+profiles:
+  LAN:
+    bandwidth_kbps: 1000000
+    packet_loss: 0.0
+    rtt_ms: 1
+    jitter_ms: 0
+  WAN:
+    bandwidth_kbps: 20000
+    packet_loss: 0.005
+    rtt_ms: 50
+    jitter_ms: 5
+  WEAK:
+    bandwidth_kbps: 2000
+    packet_loss: 0.03
+    rtt_ms: 150
+    jitter_ms: 20
+  MOBILE_4G:
+    bandwidth_kbps: 8000
+    packet_loss: 0.01
+    rtt_ms: 80
+    jitter_ms: 30
+  EXTREME:
+    bandwidth_kbps: 200
+    packet_loss: 0.10
+    rtt_ms: 300
+    jitter_ms: 50
