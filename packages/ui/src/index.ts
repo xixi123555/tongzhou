@@ -14,6 +14,8 @@ export * from './components/Switch';
 export * from './components/Tabs';
 export * from './components/Timeline';
 export * from './components/Toast';
+export * from './components/TaskCenter';
+export * from './components/ReplayViewer';
 export * from './components/Tooltip';
 export { cn } from './lib/cn';
 export type { ClassValue } from './lib/cn';

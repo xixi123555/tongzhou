@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { composeStories } from '@storybook/react-vite';
 import * as AiCollabStories from '../src/stories/AiCollab.stories';
 import * as ApprovalCardStories from '../src/stories/ApprovalCard.stories';
+import * as TaskCenterStories from '../src/stories/TaskCenter.stories';
+import * as ReplayViewerStories from '../src/stories/ReplayViewer.stories';
 import * as AvatarStories from '../src/stories/Avatar.stories';
 import * as BadgeStories from '../src/stories/Badge.stories';
 import * as ButtonStories from '../src/stories/Button.stories';
@@ -23,6 +25,8 @@ import * as TooltipStories from '../src/stories/Tooltip.stories';
 const groups = [
   ['AiCollabPanel', composeStories(AiCollabStories)],
   ['ApprovalCard', composeStories(ApprovalCardStories)],
+  ['TaskCenter', composeStories(TaskCenterStories)],
+  ['ReplayViewer', composeStories(ReplayViewerStories)],
   ['Avatar', composeStories(AvatarStories)],
   ['Badge', composeStories(BadgeStories)],
   ['Button', composeStories(ButtonStories)],
