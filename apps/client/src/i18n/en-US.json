@@ -98,5 +98,16 @@
   "replay.back": "Back to tasks",
   "replay.refresh": "Refresh",
   "replay.loading": "Loading replay…",
-  "replay.loadFailed": "Could not load replay"
+  "replay.loadFailed": "Could not load replay",
+  "home.permissionGuide": "Permission guide",
+  "permission.title": "Enable remote assistance permissions",
+  "permission.description": "macOS needs Screen Recording and Accessibility permissions. Return to this app after granting them.",
+  "permission.close": "Close",
+  "permission.screenTitle": "1. Screen Recording",
+  "permission.screenSteps": "Open System Settings → Privacy & Security → Screen Recording, enable remoteFuture, and reopen the app if prompted.",
+  "permission.accessibilityTitle": "2. Accessibility",
+  "permission.accessibilitySteps": "Open System Settings → Privacy & Security → Accessibility, enable remoteFuture to allow mouse and keyboard control.",
+  "permission.afterGrant": "If System Settings does not open automatically, use the buttons below; return to refresh the status afterward.",
+  "permission.openScreenRecording": "Open Screen Recording settings",
+  "permission.openAccessibility": "Open Accessibility settings"
 }

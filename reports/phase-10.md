@@ -2,6 +2,7 @@
 
 - 提交：见 git 历史（本轮 P10-3 核心）
 - 已完成：
+  - P10-1 部分（本轮）：首页新增 macOS 权限引导对话框（屏幕录制/辅助功能分步说明 + 一键打开系统设置）；P10-1 的 A1/A2/B2/B3 指标复测仍缺多机/移动端条件。
   - P10-3 部分：更新渠道/灰度配置与分桶、崩溃报告脱敏落盘与 panic hook、macOS/Windows 签名公证脚本；4 个 tz-release 测试通过。
 - 未完成与原因：
   - P10-1 macOS 被控端的 A1/A2/B2/B3 组指标复测未完成；P10-2 Linux 被控端（PipeWire/portal、libei、AT-SPI2、GNOME/KDE Wayland）未实现；

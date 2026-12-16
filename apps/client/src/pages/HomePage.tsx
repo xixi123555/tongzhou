@@ -1,7 +1,7 @@
 // 首页：输入设备码与访问码连接他人电脑，展示最近连接与主题切换。
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Badge, Button, Card, EmptyState, IconButton, Input, Switch } from '@remotefuture/ui';
+import { Badge, Button, Card, Dialog, EmptyState, IconButton, Input, Switch } from '@remotefuture/ui';
 import { getLocale, t } from '../i18n';
 import { useAppStore } from '../store';
 import {
@@ -9,6 +9,7 @@ import {
   getHostSnapshot,
   getPermissionStatus,
   isDesktop,
+  openPermissionSettings,
   requestPermission,
   setAllowIncoming,
 } from '../lib/desktop';
@@ -33,6 +34,7 @@ export function HomePage({ onConnect, onOpenTasks, onOpenParent, onOpenApprovals
   const desktop = isDesktop();
   const [host, setHost] = useState<DesktopHostSnapshot | null>(null);
   const [permission, setPermission] = useState<DesktopPermissionStatus | null>(null);
+  const [permissionGuideOpen, setPermissionGuideOpen] = useState(false);
 
   const formatter = useMemo(
     () =>
@@ -89,6 +91,10 @@ export function HomePage({ onConnect, onOpenTasks, onOpenParent, onOpenApprovals
   const handlePermission = async (kind: PermissionKind) => {
     await requestPermission(kind);
     await refreshDesktop();
+  };
+
+  const handleOpenPermissionSettings = async (kind: PermissionKind) => {
+    await openPermissionSettings(kind);
   };
 
   const toggleTheme = () => {
@@ -296,11 +302,55 @@ export function HomePage({ onConnect, onOpenTasks, onOpenParent, onOpenApprovals
                         {t('home.grantAccessibility')}
                       </Button>
                     )}
+                    <Button variant="ghost" size="sm" onClick={() => setPermissionGuideOpen(true)}>
+                      {t('home.permissionGuide')}
+                    </Button>
                   </div>
                 )}
               </div>
             )}
           </Card>
+        )}
+        {permission && (
+          <Dialog
+            open={permissionGuideOpen}
+            onClose={() => setPermissionGuideOpen(false)}
+            title={t('permission.title')}
+            description={t('permission.description')}
+            closeLabel={t('permission.close')}
+            footer={
+              <>
+                <Button variant="secondary" onClick={() => setPermissionGuideOpen(false)}>
+                  {t('permission.close')}
+                </Button>
+                {!permission.screenRecording && (
+                  <Button onClick={() => void handleOpenPermissionSettings('screenRecording')}>
+                    {t('permission.openScreenRecording')}
+                  </Button>
+                )}
+                {!permission.accessibility && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => void handleOpenPermissionSettings('accessibility')}
+                  >
+                    {t('permission.openAccessibility')}
+                  </Button>
+                )}
+              </>
+            }
+          >
+            <div className="space-y-4 text-sm">
+              <div className="rounded-card border border-border p-3">
+                <h3 className="font-semibold">{t('permission.screenTitle')}</h3>
+                <p className="mt-1 text-text-muted">{t('permission.screenSteps')}</p>
+              </div>
+              <div className="rounded-card border border-border p-3">
+                <h3 className="font-semibold">{t('permission.accessibilityTitle')}</h3>
+                <p className="mt-1 text-text-muted">{t('permission.accessibilitySteps')}</p>
+              </div>
+              <p className="text-text-muted">{t('permission.afterGrant')}</p>
+            </div>
+          </Dialog>
         )}
       </main>
     </div>

@@ -98,5 +98,16 @@
   "replay.back": "返回任务中心",
   "replay.refresh": "刷新",
   "replay.loading": "正在加载回放…",
-  "replay.loadFailed": "回放加载失败"
+  "replay.loadFailed": "回放加载失败",
+  "home.permissionGuide": "查看授权指引",
+  "permission.title": "开启远程协助权限",
+  "permission.description": "macOS 需要屏幕录制和辅助功能权限；授权后请回到本应用。",
+  "permission.close": "关闭",
+  "permission.screenTitle": "1. 屏幕录制",
+  "permission.screenSteps": "打开系统设置 → 隐私与安全性 → 屏幕录制，勾选 remoteFuture（或本应用），按提示重新打开应用。",
+  "permission.accessibilityTitle": "2. 辅助功能",
+  "permission.accessibilitySteps": "打开系统设置 → 隐私与安全性 → 辅助功能，勾选 remoteFuture（或本应用），用于鼠标键盘控制。",
+  "permission.afterGrant": "如果系统设置没有自动打开，可点击下方按钮跳转；授权完成后返回首页刷新状态。",
+  "permission.openScreenRecording": "打开屏幕录制设置",
+  "permission.openAccessibility": "打开辅助功能设置"
 }
