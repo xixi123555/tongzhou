@@ -99,6 +99,45 @@ open_turn_firewall() {
 
 # 安装并启动 coturn。TURN 是异地控制端连到这个对称 NAT 被控端的唯一通道：
 # 公网 3478/udp、3478/tcp 与中继端口段必须映射到实例内网 IP，否则候选地址不可达。
+# 依赖缺失/构建失败时给出失败原因并退出，避免留下没有 TURN 的“部署成功”。
+install_coturn_from_source() {
+  local coturn_version="4.6.3"
+  local build_dir="/usr/local/src/remotefuture-coturn-${coturn_version}"
+  local archive="/tmp/remotefuture-coturn-${coturn_version}.tar.gz"
+
+  # Alibaba Cloud Linux 4 的 alinux4 仓库没有 coturn 包；它的 gcc/make 与
+  # libevent/OpenSSL 开发包可用，因此用上游固定版本源码构建，避免引入 EPEL。
+  if command -v apt-get >/dev/null 2>&1; then
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq build-essential pkg-config libevent-dev libssl-dev ||
+      fail "安装 coturn 构建依赖失败"
+  elif command -v dnf >/dev/null 2>&1; then
+    dnf install -y -q gcc make libevent-devel openssl-devel || fail "安装 coturn 构建依赖失败"
+  elif command -v yum >/dev/null 2>&1; then
+    yum install -y -q gcc make libevent-devel openssl-devel || fail "安装 coturn 构建依赖失败"
+  else
+    fail "没有可用的包管理器，无法安装 coturn 构建依赖"
+  fi
+
+  log "从源码构建 coturn ${coturn_version}..."
+  curl -fsSL --retry 3 --connect-timeout 15 --max-time 180 -o "${archive}" \
+    "https://github.com/coturn/coturn/archive/refs/tags/${coturn_version}.tar.gz" ||
+    fail "下载 coturn 源码失败"
+  rm -rf "${build_dir}"
+  mkdir -p "${build_dir}"
+  tar -xzf "${archive}" -C "${build_dir}" --strip-components=1 || fail "解压 coturn 源码失败"
+  (
+    cd "${build_dir}" || exit 1
+    ./configure --prefix=/usr/local
+    make -j"$(nproc)"
+    make install
+  ) || fail "编译 coturn 失败"
+  command -v turnserver >/dev/null 2>&1 || fail "源码构建后仍找不到 turnserver"
+  # 源码安装不会创建发行版包里的 turnserver 用户；补上后由独立单元以低权限运行。
+  if ! id -u turnserver >/dev/null 2>&1; then
+    useradd --system --user-group --home-dir /var/lib/coturn --shell /sbin/nologin turnserver || true
+  fi
+}
+
 setup_turn() {
   local secret="$1"
   if ! command -v turnserver >/dev/null 2>&1; then
@@ -107,9 +146,9 @@ setup_turn() {
       DEBIAN_FRONTEND=noninteractive apt-get update -qq || log "apt-get update 失败，尝试使用已有缓存"
       DEBIAN_FRONTEND=noninteractive apt-get install -y -qq coturn || fail "apt-get 安装 coturn 失败"
     elif command -v dnf >/dev/null 2>&1; then
-      dnf install -y -q coturn || fail "dnf 安装 coturn 失败"
+      dnf install -y -q coturn || install_coturn_from_source
     elif command -v yum >/dev/null 2>&1; then
-      yum install -y -q coturn || fail "yum 安装 coturn 失败"
+      yum install -y -q coturn || install_coturn_from_source
     else
       fail "找不到 turnserver 且没有受支持的包管理器，无法启用 TURN"
     fi

@@ -36,7 +36,7 @@ https://tthh.top/remotefuture/
 | 信令配置 | `/etc/remotefuture/tz-signaling.env`：`TZ_TURN_URL`、`TZ_TURN_SECRET`、`TZ_TURN_TTL_SECS=3600` |
 | STUN | `TZ_ICE_SERVERS`：`stun:stun.cloudflare.com:3478`、`stun:stun.miwifi.com:3478` |
 
-`install-remote.sh` 首次部署时通过 apt/dnf/yum 安装 coturn，停用发行版自带的 `coturn.service`，改用独立单元；`TZ_TURN_SECRET` 首次随机生成并保存在 `tz-signaling.env`，后续部署沿用，并同步写入 `coturn.conf` 的 `static-auth-secret`。信令每次下发 `ice_servers` 时用 TURN REST 为当前连接签发 1 小时有效的临时凭证。安装脚本会按需放行本机 ufw/firewalld，但**阿里云安全组需要手动放行**上述 3478 与 49160-49200 端口，否则公网仍无法经 TURN 中继。
+`install-remote.sh` 首次部署时通过 apt/dnf/yum 安装 coturn；Alibaba Cloud Linux 4 的仓库没有该包，会自动安装 `libevent-devel`/`openssl-devel` 并从官方源码构建固定版本 4.6.3。随后停用发行版自带的 `coturn.service`，改用独立单元；`TZ_TURN_SECRET` 首次随机生成并保存在 `tz-signaling.env`，后续部署沿用，并同步写入 `coturn.conf` 的 `static-auth-secret`。信令每次下发 `ice_servers` 时用 TURN REST 为当前连接签发 1 小时有效的临时凭证。安装脚本会按需放行本机 ufw/firewalld，但**阿里云安全组需要手动放行**上述 3478 与 49160-49200 端口，否则公网仍无法经 TURN 中继。
 
 ## 部署与验收
 
