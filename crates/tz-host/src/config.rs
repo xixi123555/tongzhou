@@ -33,6 +33,9 @@ pub struct HostConfig {
     pub host_name: String,
     pub signal_url: String,
     pub allow_incoming: bool,
+    /// 已被本机允许后续免访问码重连的控制端令牌摘要；旧版配置缺省为空。
+    #[serde(default)]
+    pub trusted_controller_token_hashes: Vec<String>,
     /// auto / smooth / hd / original
     pub quality: String,
     pub force_software: bool,
@@ -46,6 +49,7 @@ impl HostConfig {
             host_name: "remoteFuture 主机".to_owned(),
             signal_url: default_signal_url(),
             allow_incoming: true,
+            trusted_controller_token_hashes: Vec::new(),
             quality: "auto".to_owned(),
             force_software: false,
         }
@@ -158,6 +162,44 @@ mod tests {
         let (reloaded, _) = load_or_create_in(&dir).expect("重读配置失败");
         assert_eq!(created.device_id, reloaded.device_id);
         assert_eq!(created.access_code, reloaded.access_code);
+        assert!(reloaded.trusted_controller_token_hashes.is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn legacy_config_without_trusted_controllers_stays_readable() {
+        let dir = std::env::temp_dir().join(format!("tz-host-config-legacy-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("创建旧版配置目录失败");
+        let path = dir.join("config.json");
+        fs::write(
+            &path,
+            r#"{
+              "device_id": "123456789",
+              "access_code": "abc234",
+              "host_name": "旧版主机",
+              "signal_url": "ws://127.0.0.1:7002/ws",
+              "allow_incoming": true,
+              "quality": "auto",
+              "force_software": false
+            }"#,
+        )
+        .expect("写入旧版配置失败");
+        let (config, _) = load_or_create_in(&dir).expect("旧版配置应可读取");
+        assert_eq!(config.device_id, "123456789");
+        assert!(config.trusted_controller_token_hashes.is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn persists_trusted_controller_token_hashes() {
+        let dir = std::env::temp_dir().join(format!("tz-host-config-trust-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let (mut config, path) = load_or_create_in(&dir).expect("创建配置失败");
+        config.trusted_controller_token_hashes = vec!["a".repeat(64), "b".repeat(64)];
+        save(&config, &path).expect("保存配置失败");
+        let (reloaded, _) = load_or_create_in(&dir).expect("重读配置失败");
+        assert_eq!(reloaded.trusted_controller_token_hashes, config.trusted_controller_token_hashes);
         let _ = fs::remove_dir_all(&dir);
     }
 

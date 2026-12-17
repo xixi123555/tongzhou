@@ -13,6 +13,7 @@ import { cn } from '@remotefuture/ui';
 import { errorMessage, t } from '../i18n';
 import { isSpecialKey, keyCodeFromEvent, pointerButtonFromEvent } from '../lib/keymap';
 import { RemoteSession } from '../lib/remoteSession';
+import { getControllerToken } from '../lib/controllerIdentity';
 import { applyGatewayEvent, INITIAL_AI_EVENT_STATE } from '../lib/aiEvents';
 import type { AiEventState } from '../lib/aiEvents';
 import { subscribeSessionEvents } from '../lib/gatewayEvents';
@@ -88,6 +89,7 @@ export function SessionPage({ signalUrl, deviceId, accessCode, onExit, onRetry }
       deviceId,
       accessCode,
       controllerName: t('app.controllerName'),
+      controllerToken: getControllerToken(),
       videoElement: video,
       callbacks: {
         onPhase: (next) => setPhase(next),

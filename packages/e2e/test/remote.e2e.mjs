@@ -3,8 +3,9 @@
 
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -15,11 +16,15 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const REPO_ROOT = path.resolve(fileURLToPath(new URL('../../../', import.meta.url)));
-const DEBUG_BIN = path.join(REPO_ROOT, 'target', 'debug');
+const DEBUG_BIN = path.resolve(
+  process.env.TZ_E2E_TARGET_DIR || process.env.CARGO_TARGET_DIR || path.join(REPO_ROOT, 'target'),
+  'debug',
+);
 const WEB_DIST = path.join(REPO_ROOT, 'apps', 'web', 'dist');
 const EXE_SUFFIX = process.platform === 'win32' ? '.exe' : '';
 const DEVICE_ID = '123456789';
 const HOST_CODE = 'abc234';
+const CONTROLLER_TOKEN_KEY = 'remotefuture.controllerToken.v1';
 
 function bin(name) {
   return path.join(DEBUG_BIN, `${name}${EXE_SUFFIX}`);
@@ -96,7 +101,12 @@ class ProcessLog {
           resolve(match);
         } else if (Date.now() - started > timeout) {
           clearInterval(interval);
-          reject(new Error(`${message}（期望匹配：${pattern}）`));
+          const inputLogs = current
+            .split(/\r?\n/)
+            .filter((line) => line.includes('收到控制端输入') || line.includes('输入注入失败'))
+            .slice(-20)
+            .join('\n');
+          reject(new Error(`${message}（期望匹配：${pattern}；输入日志：${inputLogs || '无'}）`));
         }
       }, 100);
     });
@@ -164,6 +174,31 @@ async function startHost(wsUrl, configDir) {
   await proc.log.waitFor(`CODE=${HOST_CODE}`, { timeout: 15_000, message: '被控端未启动' });
   await proc.log.waitFor('被控端已在信令服务器上线', { timeout: 20_000, message: '被控端未上线' });
   return proc;
+}
+
+async function trustControllerOnHost(configDir, controllerToken) {
+  const hash = createHash('sha256')
+    .update(`remotefuture.controller-token.v1:${controllerToken}`)
+    .digest('hex');
+  await mkdir(configDir, { recursive: true });
+  await writeFile(
+    path.join(configDir, 'config.json'),
+    JSON.stringify(
+      {
+        device_id: DEVICE_ID,
+        access_code: HOST_CODE,
+        host_name: 'E2E 测试主机',
+        signal_url: 'ws://127.0.0.1:1/ws',
+        allow_incoming: true,
+        trusted_controller_token_hashes: [hash],
+        quality: 'auto',
+        force_software: true,
+      },
+      null,
+      2,
+    ),
+    'utf8',
+  );
 }
 
 async function startStaticServer() {
@@ -259,7 +294,9 @@ test('网页控制端：访问码校验、WebRTC 画面、输入事件、画质�
     await page.getByLabel('设备码').fill(DEVICE_ID);
     await page.getByLabel('访问码').fill('wrong');
     await page.getByRole('button', { name: '连接', exact: true }).click();
-    await page.getByText('访问码不正确，请确认后重试').waitFor({ timeout: 15_000 });
+    await page
+      .getByText('访问码不正确或已失效，请输入对方屏幕上的访问码后重试')
+      .waitFor({ timeout: 15_000 });
     await page.getByRole('button', { name: '返回首页', exact: true }).click();
     await page.getByLabel('设备码').waitFor({ timeout: 10_000 });
 
@@ -303,17 +340,18 @@ test('网页控制端：访问码校验、WebRTC 画面、输入事件、画质�
       timeout: 10_000,
       message: '被控端未收到输入事件',
     });
-    await host.log.waitForMatch(/PointerMove|PointerButton|PointerWheel/, {
+    // tz-host 的隐私日志只输出脱敏后的事件标签，不记录坐标或键入内容。
+    await host.log.waitForMatch(/"input_kind":"pointer_(?:move|button|wheel)"/, {
       from: hostMark,
       timeout: 10_000,
       message: '被控端未收到鼠标事件',
     });
-    await host.log.waitForMatch(/TextInput/, {
+    await host.log.waitForMatch(/"input_kind":"text_input"/, {
       from: hostMark,
       timeout: 10_000,
       message: '被控端未收到文本输入',
     });
-    await host.log.waitForMatch(/KeyEvent/, {
+    await host.log.waitForMatch(/"input_kind":"key"/, {
       from: hostMark,
       timeout: 10_000,
       message: '被控端未收到按键事件',
@@ -337,6 +375,132 @@ test('网页控制端：访问码校验、WebRTC 画面、输入事件、画质�
     await page.getByLabel('设备码').waitFor({ timeout: 10_000 });
     await page.getByText(DEVICE_ID).waitFor({ timeout: 10_000 });
     assert.deepEqual(pageErrors, [], `页面出现未捕获异常：${pageErrors.join('; ')}`);
+  } finally {
+    await browser?.close();
+    staticServer?.server.close();
+    await stopProcess([], host?.child);
+    await stopProcess([], signaling?.proc?.child);
+    await rm(tempRoot, { recursive: true, force: true });
+  }
+});
+
+test('互联双方：已授权控制端可留空访问码重连，撤销授权后恢复访问码校验', { timeout: 240_000 }, async () => {
+  for (const binary of [bin('tz-signaling'), bin('tz-host')]) {
+    assert.ok(existsSync(binary), `缺少二进制 ${binary}，请先运行 make test-e2e`);
+  }
+  assert.ok(existsSync(path.join(WEB_DIST, 'index.html')), '缺少 apps/web/dist，请先构建 Web 控制端');
+
+  const tempRoot = await mkdtemp(path.join(tmpdir(), 'tz-e2e-trust-'));
+  const hostConfigDir = path.join(tempRoot, 'host-config');
+  const trustedToken = 'b'.repeat(64);
+  let signaling;
+  let host;
+  let staticServer;
+  let browser;
+  try {
+    signaling = await startSignaling();
+    const wsUrl = `ws://127.0.0.1:${signaling.port}/ws`;
+    // 与桌面端点击「无需再验证」后落盘的内容一致：仅保存 B 的安装令牌摘要。
+    await trustControllerOnHost(hostConfigDir, trustedToken);
+    host = await startHost(wsUrl, hostConfigDir);
+    staticServer = await startStaticServer();
+    browser = await launchBrowser();
+
+    const contextB = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+    await contextB.addInitScript(
+      ([key, token]) => {
+        try {
+          window.localStorage.setItem(key, token);
+        } catch {
+          // 初始化脚本也会访问无 Storage 权限的空白文档。
+        }
+      },
+      [CONTROLLER_TOKEN_KEY, trustedToken],
+    );
+    const pageB = await contextB.newPage();
+    const pageErrors = [];
+    pageB.on('pageerror', (error) => pageErrors.push(error.message));
+    const baseUrl = `http://127.0.0.1:${staticServer.port}/?signal=${encodeURIComponent(wsUrl)}`;
+
+    console.log('[e2e] 已被授权的电脑 B 留空访问码直接连接');
+    await pageB.goto(baseUrl, { waitUntil: 'domcontentloaded' });
+    await pageB.getByLabel('设备码').fill(DEVICE_ID);
+    await pageB.getByRole('button', { name: '连接', exact: true }).click();
+    await pageB.waitForFunction(
+      () => {
+        const video = document.querySelector('video');
+        return video instanceof HTMLVideoElement && video.videoWidth > 0 && !video.paused;
+      },
+      { timeout: 45_000 },
+    );
+    assert.deepEqual(pageErrors, [], `电脑 B 页面出现未捕获异常：${pageErrors.join('; ')}`);
+
+    console.log('[e2e] 电脑 B 断开，确认被控端回到空闲');
+    await pageB.mouse.move(640, 24);
+    await delay(300);
+    await pageB.getByRole('button', { name: '断开', exact: true }).click();
+    await pageB.getByLabel('设备码').waitFor({ timeout: 10_000 });
+    await delay(800);
+
+    console.log('[e2e] 未被授权的电脑 C 留空访问码被拒绝，输入正确访问码后可连接');
+    const contextC = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+    const pageC = await contextC.newPage();
+    await pageC.goto(baseUrl, { waitUntil: 'domcontentloaded' });
+    await pageC.getByLabel('设备码').fill(DEVICE_ID);
+    await pageC.getByRole('button', { name: '连接', exact: true }).click();
+    await pageC
+      .getByText('访问码不正确或已失效，请输入对方屏幕上的访问码后重试')
+      .waitFor({ timeout: 15_000 });
+    await pageC.getByRole('button', { name: '返回首页', exact: true }).click();
+    await pageC.getByLabel('设备码').waitFor({ timeout: 10_000 });
+    await pageC.getByLabel('设备码').fill(DEVICE_ID);
+    await pageC.getByLabel('访问码').fill(HOST_CODE);
+    await pageC.getByRole('button', { name: '连接', exact: true }).click();
+    await pageC.waitForFunction(
+      () => {
+        const video = document.querySelector('video');
+        return video instanceof HTMLVideoElement && video.videoWidth > 0 && !video.paused;
+      },
+      { timeout: 45_000 },
+    );
+    await pageC.mouse.move(640, 24);
+    await delay(300);
+    await pageC.getByRole('button', { name: '断开', exact: true }).click();
+    await pageC.getByLabel('设备码').waitFor({ timeout: 10_000 });
+    await contextC.close();
+    await delay(800);
+
+    console.log('[e2e] 模拟再次点击切换为一次性连接：移除持久化授权后重启被控端');
+    await stopProcess([], host.child);
+    const configPath = path.join(hostConfigDir, 'config.json');
+    const config = JSON.parse(await readFile(configPath, 'utf8'));
+    assert.deepEqual(config.trusted_controller_token_hashes, [
+      createHash('sha256').update(`remotefuture.controller-token.v1:${trustedToken}`).digest('hex'),
+    ]);
+    config.trusted_controller_token_hashes = [];
+    await writeFile(configPath, JSON.stringify(config, null, 2), 'utf8');
+    host = await startHost(wsUrl, hostConfigDir);
+
+    await pageB.goto(baseUrl, { waitUntil: 'domcontentloaded' });
+    await pageB.getByLabel('设备码').fill(DEVICE_ID);
+    await pageB.getByRole('button', { name: '连接', exact: true }).click();
+    await pageB
+      .getByText('访问码不正确或已失效，请输入对方屏幕上的访问码后重试')
+      .waitFor({ timeout: 15_000 });
+    console.log('[e2e] 撤销后电脑 B 同样重新要求访问码');
+    await pageB.getByRole('button', { name: '返回首页', exact: true }).click();
+    await pageB.getByLabel('设备码').waitFor({ timeout: 10_000 });
+    await pageB.getByLabel('设备码').fill(DEVICE_ID);
+    await pageB.getByLabel('访问码').fill(HOST_CODE);
+    await pageB.getByRole('button', { name: '连接', exact: true }).click();
+    await pageB.waitForFunction(
+      () => {
+        const video = document.querySelector('video');
+        return video instanceof HTMLVideoElement && video.videoWidth > 0 && !video.paused;
+      },
+      { timeout: 45_000 },
+    );
+    assert.deepEqual(pageErrors, [], `电脑 B 页面出现未捕获异常：${pageErrors.join('; ')}`);
   } finally {
     await browser?.close();
     staticServer?.server.close();

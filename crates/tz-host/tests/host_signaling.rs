@@ -61,6 +61,7 @@ async fn host_accepts_matching_code_and_rejects_wrong_code() {
             signal_url: format!("ws://{addr}/ws"),
             access_code: "abc234".to_owned(),
             allow_incoming: true,
+            trusted_controller_token_hashes: Vec::new(),
             quality: QualityPreset::Auto,
             force_software: true,
             synthetic: true,
@@ -198,6 +199,7 @@ async fn host_registration_requires_nine_digit_device_id() {
             signal_url: "ws://127.0.0.1:1/ws".into(),
             access_code: "abc234".into(),
             allow_incoming: true,
+            trusted_controller_token_hashes: Vec::new(),
             quality: QualityPreset::Auto,
             force_software: true,
             synthetic: true,
@@ -226,6 +228,7 @@ async fn emergency_stop_rejects_new_connections_until_local_reset() {
             signal_url: format!("ws://{addr}/ws"),
             access_code: "abc234".to_owned(),
             allow_incoming: true,
+            trusted_controller_token_hashes: Vec::new(),
             quality: QualityPreset::Auto,
             force_software: true,
             synthetic: true,
@@ -299,6 +302,7 @@ async fn host_reconnects_after_signal_url_change() {
             signal_url: format!("ws://{}/ws", old_server.addr),
             access_code: "abc234".to_owned(),
             allow_incoming: true,
+            trusted_controller_token_hashes: Vec::new(),
             quality: QualityPreset::Auto,
             force_software: true,
             synthetic: true,
@@ -352,6 +356,164 @@ async fn host_reconnects_after_signal_url_change() {
 }
 
 #[tokio::test]
+async fn trusted_controller_reconnects_without_code_and_can_be_revoked() {
+    let server = tz_signaling::bind("127.0.0.1:0".parse().unwrap(), SignalingConfig::default())
+        .await
+        .expect("启动信令失败");
+    let addr = server.addr;
+    let service = HostService::start(
+        HostOptions {
+            device_id: "555666777".to_owned(),
+            host_name: "免验证测试主机".to_owned(),
+            signal_url: format!("ws://{addr}/ws"),
+            access_code: "abc234".to_owned(),
+            allow_incoming: true,
+            trusted_controller_token_hashes: Vec::new(),
+            quality: QualityPreset::Auto,
+            force_software: true,
+            synthetic: true,
+        },
+        &tokio::runtime::Handle::current(),
+    )
+    .expect("启动被控端失败");
+    wait_host_online(&service).await;
+    let (mut sink, mut stream) = {
+        let (ws, _) = tokio_tungstenite::connect_async(format!("ws://{addr}/ws")).await.expect("连接失败");
+        ws.split()
+    };
+    let controller_b = "controller-b-installation-token";
+    let controller_c = "controller-c-installation-token";
+
+    // 首次连接仍需正确访问码；会话建立后界面应能识别“尚未允许免验证”。
+    send(
+        &mut sink,
+        Kind::ConnectRequest(ConnectRequest {
+            request_id: "trust-1".into(),
+            device_id: "555666777".into(),
+            access_code: "abc234".into(),
+            controller_name: "电脑B".into(),
+            controller_token: controller_b.into(),
+        }),
+    )
+    .await;
+    match recv(&mut stream).await.kind {
+        Some(Kind::ConnectResult(result)) => assert!(result.accepted, "拒绝原因: {}", result.reason),
+        other => panic!("期望 ConnectResult，收到 {other:?}"),
+    }
+    assert!(!service.snapshot().reconnect_without_verification);
+
+    // 被控端记住本次 B 的令牌摘要；明文令牌和另一台控制端都不能借此免验证。
+    let controller_hash = service.active_controller_token_hash().expect("活动控制端应有令牌摘要");
+    assert_eq!(controller_hash.len(), 64);
+    assert_ne!(controller_hash, controller_b);
+    service.set_trusted_controller_token_hashes(vec![controller_hash.clone()]);
+    assert!(service.snapshot().reconnect_without_verification);
+    service.disconnect_active();
+    assert!(service.snapshot().active_session.is_none());
+
+    send(
+        &mut sink,
+        Kind::ConnectRequest(ConnectRequest {
+            request_id: "trust-2".into(),
+            device_id: "555666777".into(),
+            access_code: String::new(),
+            controller_name: "电脑B".into(),
+            controller_token: controller_b.into(),
+        }),
+    )
+    .await;
+    match recv(&mut stream).await.kind {
+        Some(Kind::ConnectResult(result)) => {
+            assert!(result.accepted, "可信控制端留空访问码应可直连: {}", result.reason)
+        }
+        other => panic!("期望 ConnectResult，收到 {other:?}"),
+    }
+    assert!(service.snapshot().reconnect_without_verification);
+
+    // 再次点击“无需再验证”只撤销信任，不打断当前会话。
+    service.set_trusted_controller_token_hashes(Vec::new());
+    assert!(!service.snapshot().reconnect_without_verification);
+    assert!(service.snapshot().active_session.is_some(), "撤销下一次免验证不应断开当前会话");
+    service.set_trusted_controller_token_hashes(vec![controller_hash]);
+    service.disconnect_active();
+
+    // 本机禁入与急停的优先级高于免验证信任。
+    service.set_allow_incoming(false);
+    send(
+        &mut sink,
+        Kind::ConnectRequest(ConnectRequest {
+            request_id: "trust-disabled".into(),
+            device_id: "555666777".into(),
+            access_code: String::new(),
+            controller_name: "电脑B".into(),
+            controller_token: controller_b.into(),
+        }),
+    )
+    .await;
+    match recv(&mut stream).await.kind {
+        Some(Kind::ConnectResult(result)) => assert_eq!(result.reason, "disabled"),
+        other => panic!("期望 ConnectResult，收到 {other:?}"),
+    }
+    service.set_allow_incoming(true);
+    service.emergency_stop();
+    send(
+        &mut sink,
+        Kind::ConnectRequest(ConnectRequest {
+            request_id: "trust-stopped".into(),
+            device_id: "555666777".into(),
+            access_code: String::new(),
+            controller_name: "电脑B".into(),
+            controller_token: controller_b.into(),
+        }),
+    )
+    .await;
+    match recv(&mut stream).await.kind {
+        Some(Kind::ConnectResult(result)) => assert_eq!(result.reason, "stopped"),
+        other => panic!("期望 ConnectResult，收到 {other:?}"),
+    }
+    service.reset_emergency_stop();
+
+    // 撤销后 B 留空访问码失败，其他控制端即使知道正确访问码也不能冒用 B 的信任。
+    service.set_trusted_controller_token_hashes(Vec::new());
+    send(
+        &mut sink,
+        Kind::ConnectRequest(ConnectRequest {
+            request_id: "trust-3".into(),
+            device_id: "555666777".into(),
+            access_code: String::new(),
+            controller_name: "电脑B".into(),
+            controller_token: controller_b.into(),
+        }),
+    )
+    .await;
+    match recv(&mut stream).await.kind {
+        Some(Kind::ConnectResult(result)) => assert_eq!(result.reason, "invalid_code"),
+        other => panic!("期望 ConnectResult，收到 {other:?}"),
+    }
+    send(
+        &mut sink,
+        Kind::ConnectRequest(ConnectRequest {
+            request_id: "trust-4".into(),
+            device_id: "555666777".into(),
+            access_code: "abc234".into(),
+            controller_name: "电脑C".into(),
+            controller_token: controller_c.into(),
+        }),
+    )
+    .await;
+    match recv(&mut stream).await.kind {
+        Some(Kind::ConnectResult(result)) => assert!(result.accepted, "拒绝原因: {}", result.reason),
+        other => panic!("期望 ConnectResult，收到 {other:?}"),
+    }
+    service.disconnect_active();
+    assert!(!service.snapshot().reconnect_without_verification);
+
+    service.stop();
+    server.shutdown();
+    server.wait().await;
+}
+
+#[tokio::test]
 async fn probe_signal_reports_reachability_without_knocking_host_offline() {
     let server = tz_signaling::bind("127.0.0.1:0".parse().unwrap(), SignalingConfig::default())
         .await
@@ -364,6 +526,7 @@ async fn probe_signal_reports_reachability_without_knocking_host_offline() {
             signal_url: url.clone(),
             access_code: "abc234".to_owned(),
             allow_incoming: true,
+            trusted_controller_token_hashes: Vec::new(),
             quality: QualityPreset::Auto,
             force_software: true,
             synthetic: true,

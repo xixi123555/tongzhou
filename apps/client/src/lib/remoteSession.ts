@@ -35,6 +35,8 @@ export interface RemoteSessionOptions {
   deviceId: string;
   accessCode: string;
   controllerName: string;
+  /** 当前控制端的安装身份，用于被控端识别已授权免验证重连的控制端。 */
+  controllerToken?: string;
   videoElement: HTMLVideoElement;
   callbacks?: RemoteSessionCallbacks;
 }
@@ -149,7 +151,7 @@ export class RemoteSession {
           deviceId: this.options.deviceId,
           accessCode: this.options.accessCode,
           controllerName: this.options.controllerName,
-          controllerToken: '',
+          controllerToken: this.options.controllerToken ?? '',
         }),
       });
       const [iceConfig, result] = await Promise.all([

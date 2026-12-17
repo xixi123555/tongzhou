@@ -1,6 +1,6 @@
 //! 被控端到信令服务的 WebSocket 长连接：登记、心跳、连接请求校验、Offer 派发与会话取消。
 
-use crate::service::{now_ms, HostShared};
+use crate::service::{hash_controller_token, now_ms, HostShared};
 use crate::session::{self, SessionRequest};
 use anyhow::{anyhow, Result};
 use futures_util::{SinkExt, StreamExt};
@@ -307,17 +307,28 @@ fn handle_connect_request(
         let _ = out_tx.send(connect_result(request.request_id, false, "disabled", "", &shared.host_name));
         return;
     }
-    if request.access_code != shared.effective_access_code() {
+    // 只有本机明确信任过的同一控制端安装才可免访问码；开关与急停检查仍在其之前生效。
+    let controller_token_hash = hash_controller_token(&request.controller_token);
+    let verification_bypassed = shared.is_controller_trusted(controller_token_hash.as_deref());
+    if !verification_bypassed && request.access_code != shared.effective_access_code() {
         tracing::warn!(request_id = %request.request_id, "控制端访问码不正确");
         let _ = out_tx.send(connect_result(request.request_id, false, "invalid_code", "", &shared.host_name));
         return;
     }
     let session_id = random_session_id();
-    if shared.reserve_active(session_id.clone(), request.controller_name.clone()).is_none() {
+    if shared
+        .reserve_active(session_id.clone(), request.controller_name.clone(), controller_token_hash)
+        .is_none()
+    {
         let _ = out_tx.send(connect_result(request.request_id, false, "busy", "", &shared.host_name));
         return;
     }
-    tracing::info!(request_id = %request.request_id, %session_id, "接受控制端连接请求");
+    tracing::info!(
+        request_id = %request.request_id,
+        %session_id,
+        verification_bypassed,
+        "接受控制端连接请求"
+    );
     let _ = out_tx.send(connect_result(request.request_id, true, "", &session_id, &shared.host_name));
 }
 

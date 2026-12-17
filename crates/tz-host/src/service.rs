@@ -5,6 +5,8 @@
 use crate::signaling;
 use anyhow::{Context, Result};
 use serde::Serialize;
+use sha2::{Digest, Sha256};
+use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Instant;
@@ -23,6 +25,8 @@ pub struct HostOptions {
     /// 访问码；控制端连接时必须提供一致的访问码。
     pub access_code: String,
     pub allow_incoming: bool,
+    /// 本机允许后续免访问码重连的控制端令牌摘要。
+    pub trusted_controller_token_hashes: Vec<String>,
     pub quality: QualityPreset,
     pub force_software: bool,
     /// 端到端测试使用合成画面与空注入器；生产环境必须为 false。
@@ -47,6 +51,8 @@ pub struct HostSnapshot {
     pub signal_connected: bool,
     pub signal_error: Option<String>,
     pub allow_incoming: bool,
+    /// 当前控制端是否已被本机允许后续免访问码重连。
+    pub reconnect_without_verification: bool,
     #[serde(serialize_with = "serialize_quality")]
     pub quality: QualityPreset,
     pub force_software: bool,
@@ -84,6 +90,8 @@ pub(crate) struct SignalState {
 pub(crate) struct ActiveSessionSlot {
     pub session_id: String,
     pub controller_name: String,
+    /// 本次会话控制端令牌的摘要；旧版控制端未发送令牌时为空，不能加入信任列表。
+    pub controller_token_hash: Option<String>,
     pub cancel: watch::Sender<bool>,
     pub created_at: Instant,
     /// 是否已收到该会话的 SDP Offer（未收到前仍是待处理占位）。
@@ -97,6 +105,7 @@ pub(crate) struct HostShared {
     pub force_software: bool,
     pub access_code: RwLock<String>,
     pub allow_incoming: RwLock<bool>,
+    trusted_controller_token_hashes: RwLock<HashSet<String>>,
     pub signal_url: RwLock<String>,
     pub quality: RwLock<QualityPreset>,
     pub ice_servers: RwLock<Vec<IceServer>>,
@@ -135,6 +144,13 @@ impl HostShared {
         *self.allow_incoming.read().unwrap_or_else(|e| e.into_inner())
     }
 
+    pub(crate) fn is_controller_trusted(&self, controller_token_hash: Option<&str>) -> bool {
+        let Some(hash) = controller_token_hash else {
+            return false;
+        };
+        self.trusted_controller_token_hashes.read().unwrap_or_else(|e| e.into_inner()).contains(hash)
+    }
+
     pub(crate) fn publish(&self, event: HostEvent) {
         let _ = self.events.send(event);
     }
@@ -155,11 +171,12 @@ impl HostShared {
         }
     }
 
-    /// 为一次已通过访问码校验的连接请求占位；已有会话或待处理请求时返回 None。
+    /// 为一次已通过身份校验的连接请求占位；已有会话或待处理请求时返回 None。
     pub(crate) fn reserve_active(
         &self,
         session_id: String,
         controller_name: String,
+        controller_token_hash: Option<String>,
     ) -> Option<watch::Receiver<bool>> {
         let mut active = self.active.lock().unwrap_or_else(|e| e.into_inner());
         if active.is_some() {
@@ -169,6 +186,7 @@ impl HostShared {
         *active = Some(ActiveSessionSlot {
             session_id,
             controller_name,
+            controller_token_hash,
             cancel: cancel_tx,
             created_at: Instant::now(),
             started: false,
@@ -237,13 +255,18 @@ impl HostShared {
 
     pub(crate) fn snapshot(&self) -> HostSnapshot {
         let signal = self.signal_state.lock().unwrap_or_else(|e| e.into_inner()).clone();
-        let active = self.active.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|slot| {
-            ActiveSessionSnapshot {
+        let (active, active_controller_token_hash) = {
+            let active = self.active.lock().unwrap_or_else(|e| e.into_inner());
+            let snapshot = active.as_ref().map(|slot| ActiveSessionSnapshot {
                 session_id: slot.session_id.clone(),
                 controller_name: slot.controller_name.clone(),
                 started_ts_ms: now_ms(),
-            }
-        });
+            });
+            let hash = active.as_ref().and_then(|slot| slot.controller_token_hash.clone());
+            (snapshot, hash)
+        };
+        let reconnect_without_verification =
+            self.is_controller_trusted(active_controller_token_hash.as_deref());
         HostSnapshot {
             device_id: self.device_id.clone(),
             host_name: self.host_name.clone(),
@@ -252,6 +275,7 @@ impl HostShared {
             signal_connected: signal.connected,
             signal_error: signal.error,
             allow_incoming: self.incoming_allowed(),
+            reconnect_without_verification,
             quality: self.initial_quality(),
             force_software: self.force_software,
             emergency_stopped: self.emergency_stopped(),
@@ -280,6 +304,9 @@ impl HostService {
             force_software: options.force_software,
             access_code: RwLock::new(options.access_code),
             allow_incoming: RwLock::new(options.allow_incoming),
+            trusted_controller_token_hashes: RwLock::new(normalize_controller_token_hashes(
+                options.trusted_controller_token_hashes,
+            )),
             signal_url: RwLock::new(options.signal_url),
             quality: RwLock::new(options.quality),
             ice_servers: RwLock::new(Vec::new()),
@@ -311,6 +338,30 @@ impl HostService {
 
     pub fn set_allow_incoming(&self, allow: bool) {
         *self.shared.allow_incoming.write().unwrap_or_else(|e| e.into_inner()) = allow;
+    }
+
+    /// 返回当前活动会话控制端令牌的摘要，供桌面端把该控制端加入或移出信任列表。
+    pub fn active_controller_token_hash(&self) -> Option<String> {
+        let active = self.shared.active.lock().unwrap_or_else(|e| e.into_inner());
+        active.as_ref()?.controller_token_hash.clone()
+    }
+
+    /// 用持久化后的完整信任列表替换内存状态；有变化时通知界面刷新。
+    pub fn set_trusted_controller_token_hashes(&self, hashes: Vec<String>) {
+        let next = normalize_controller_token_hashes(hashes);
+        let changed = {
+            let mut current =
+                self.shared.trusted_controller_token_hashes.write().unwrap_or_else(|e| e.into_inner());
+            if *current == next {
+                false
+            } else {
+                *current = next;
+                true
+            }
+        };
+        if changed {
+            self.shared.publish(HostEvent::StateChanged);
+        }
     }
 
     /// 更新中转服务器地址并立即重连；地址由调用方校验并归一化。
@@ -361,6 +412,25 @@ fn validate_device_id(device_id: &str) -> Result<()> {
         "设备码必须是 9 位数字"
     );
     Ok(())
+}
+
+/// 将控制端安装级令牌转成不可逆摘要，配置文件中不保存可直接重放的原始令牌。
+pub(crate) fn hash_controller_token(token: &str) -> Option<String> {
+    if token.trim().is_empty() {
+        return None;
+    }
+    let mut hasher = Sha256::new();
+    hasher.update(b"remotefuture.controller-token.v1:");
+    hasher.update(token.as_bytes());
+    Some(hex::encode(hasher.finalize()))
+}
+
+fn normalize_controller_token_hashes(hashes: impl IntoIterator<Item = String>) -> HashSet<String> {
+    hashes
+        .into_iter()
+        .map(|hash| hash.trim().to_ascii_lowercase())
+        .filter(|hash| hash.len() == 64 && hash.bytes().all(|byte| byte.is_ascii_hexdigit()))
+        .collect()
 }
 
 pub(crate) fn now_ms() -> i64 {

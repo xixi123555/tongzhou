@@ -13,6 +13,8 @@ export interface DesktopHostSnapshot {
   forceSoftware: boolean;
   emergencyStopped: boolean;
   activeSession: { sessionId: string; controllerName: string; startedTsMs: number } | null;
+  /** 当前控制端是否已被本机授权后续连接免输入访问码。 */
+  reconnectWithoutVerification: boolean;
 }
 
 export interface DesktopPermissionStatus {
@@ -42,6 +44,11 @@ export async function setHostSignalUrl(url: string): Promise<string> {
 
 export async function disconnectActive(): Promise<void> {
   await invoke('disconnect_active');
+}
+
+/** 仅影响当前正在控制的设备；撤销时不会中断本次会话。 */
+export async function setReconnectWithoutVerification(value: boolean): Promise<void> {
+  await invoke('set_reconnect_without_verification', { value });
 }
 
 /** 主动探测当前中转服务器是否可达，返回握手耗时（毫秒）；连不上时抛出原因。 */

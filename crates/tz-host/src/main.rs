@@ -67,6 +67,7 @@ async fn main() -> Result<()> {
         signal_url: signal_url.clone(),
         access_code,
         allow_incoming,
+        trusted_controller_token_hashes: config.trusted_controller_token_hashes.clone(),
         quality,
         force_software: config.force_software,
         synthetic,

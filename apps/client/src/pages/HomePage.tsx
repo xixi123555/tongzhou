@@ -15,6 +15,7 @@ import {
   probeSignal,
   requestPermission,
   setAllowIncoming,
+  setReconnectWithoutVerification,
 } from '../lib/desktop';
 import type { DesktopHostSnapshot, DesktopPermissionStatus, PermissionKind } from '../lib/desktop';
 
@@ -52,6 +53,10 @@ export function HomePage({
   const [permissionGuideOpen, setPermissionGuideOpen] = useState(false);
   const [probing, setProbing] = useState(false);
   const [probeResult, setProbeResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [reconnectUpdating, setReconnectUpdating] = useState(false);
+  const [reconnectError, setReconnectError] = useState<string | null>(null);
+  const [oneTimeChoiceSession, setOneTimeChoiceSession] = useState<string | null>(null);
+  const activeSessionId = host?.activeSession?.sessionId ?? null;
 
   const formatter = useMemo(
     () =>
@@ -85,6 +90,12 @@ export function HomePage({
     };
   }, [desktop]);
 
+  // 切换被控会话后恢复初始提示，避免把上一台控制端的选择带到新会话。
+  useEffect(() => {
+    setOneTimeChoiceSession(null);
+    setReconnectError(null);
+  }, [activeSessionId]);
+
   const refreshDesktop = async () => {
     try {
       const [snapshot, status] = await Promise.all([getHostSnapshot(), getPermissionStatus()]);
@@ -103,6 +114,28 @@ export function HomePage({
   const handleDisconnectActive = async () => {
     await disconnectActive();
     await refreshDesktop();
+  };
+
+  const handleReconnectWithoutVerification = async () => {
+    if (!host?.activeSession) return;
+    const sessionId = host.activeSession.sessionId;
+    const nextValue = !host.reconnectWithoutVerification;
+    setReconnectUpdating(true);
+    setReconnectError(null);
+    try {
+      await setReconnectWithoutVerification(nextValue);
+      setHost((current) =>
+        current?.activeSession?.sessionId === sessionId
+          ? { ...current, reconnectWithoutVerification: nextValue }
+          : current,
+      );
+      setOneTimeChoiceSession(nextValue ? null : sessionId);
+      await refreshDesktop();
+    } catch (cause) {
+      setReconnectError(t('home.reconnectWithoutVerificationFailed', { message: String(cause) }));
+    } finally {
+      setReconnectUpdating(false);
+    }
   };
 
   const handlePermission = async (kind: PermissionKind) => {
@@ -139,10 +172,6 @@ export function HomePage({
       setError(t('home.invalidDeviceId'));
       return;
     }
-    if (!accessCode.trim()) {
-      setError(t('home.invalidAccessCode'));
-      return;
-    }
     setError(null);
     onConnect(normalizedId, accessCode.trim());
   };
@@ -161,6 +190,12 @@ export function HomePage({
     if (info.accessCode) setAccessCode(info.accessCode);
     if (info.deviceId || info.accessCode) setError(null);
   };
+
+  const reconnectLabel = host?.reconnectWithoutVerification
+    ? t('home.reconnectNoVerification')
+    : activeSessionId && oneTimeChoiceSession === activeSessionId
+      ? t('home.reconnectOneTime')
+      : t('home.reconnectEnableNoVerification');
 
   return (
     <div className="min-h-screen bg-bg text-text">
@@ -393,9 +428,27 @@ export function HomePage({
                     label={t('home.allowIncoming')}
                   />
                   {host.activeSession && (
-                    <Button variant="danger" size="sm" onClick={() => void handleDisconnectActive()}>
-                      {t('session.disconnect')}
-                    </Button>
+                    <div className="flex flex-col items-end gap-1">
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          loading={reconnectUpdating}
+                          aria-pressed={host.reconnectWithoutVerification}
+                          onClick={() => void handleReconnectWithoutVerification()}
+                        >
+                          {reconnectLabel}
+                        </Button>
+                        <Button variant="danger" size="sm" onClick={() => void handleDisconnectActive()}>
+                          {t('session.disconnect')}
+                        </Button>
+                      </div>
+                      {reconnectError && (
+                        <p role="alert" className="text-xs text-danger-text">
+                          {reconnectError}
+                        </p>
+                      )}
+                    </div>
                   )}
                 </div>
                 {permission && (!permission.screenRecording || !permission.accessibility) && (

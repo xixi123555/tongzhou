@@ -10,6 +10,7 @@ const desktop = vi.hoisted(() => ({
   getPermissionStatus: vi.fn(),
   setAllowIncoming: vi.fn(),
   disconnectActive: vi.fn(),
+  setReconnectWithoutVerification: vi.fn(),
   requestPermission: vi.fn(),
   openPermissionSettings: vi.fn(),
   probeSignal: vi.fn(),
@@ -29,6 +30,7 @@ const snapshot: DesktopHostSnapshot = {
   forceSoftware: false,
   emergencyStopped: false,
   activeSession: null,
+  reconnectWithoutVerification: false,
 };
 
 describe('HomePage（桌面端）', () => {
@@ -48,6 +50,7 @@ describe('HomePage（桌面端）', () => {
     });
     desktop.probeSignal.mockReset();
     desktop.probeSignal.mockResolvedValue(86);
+    desktop.setReconnectWithoutVerification.mockReset();
     writeText.mockClear();
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     useAppStore.setState({ recent: [], theme: 'light' });
@@ -103,5 +106,68 @@ describe('HomePage（桌面端）', () => {
     render(<HomePage onConnect={vi.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: '测试连接' }));
     expect(await screen.findByText('连接失败：连接超时')).toBeTruthy();
+  });
+
+  it('访问码留空也能发起连接，由被控端决定是否允许免验证', async () => {
+    const onConnect = vi.fn();
+    render(<HomePage onConnect={onConnect} />);
+    fireEvent.change(screen.getByLabelText('设备码'), { target: { value: '987654321' } });
+    fireEvent.click(screen.getByRole('button', { name: '连接' }));
+
+    expect(onConnect).toHaveBeenCalledWith('987654321', '');
+    expect(screen.queryByText('请输入访问码')).toBeNull();
+  });
+
+  it('被控时在断开按钮前切换后续免验证、已免验证和一次性连接', async () => {
+    const activeSession = { sessionId: 'session-1', controllerName: 'remoteFuture 控制端', startedTsMs: 1 };
+    let trusted = false;
+    desktop.getHostSnapshot.mockImplementation(async () => ({
+      ...snapshot,
+      activeSession,
+      reconnectWithoutVerification: trusted,
+    }));
+    desktop.setReconnectWithoutVerification.mockImplementation(async (value: boolean) => {
+      trusted = value;
+    });
+    render(<HomePage onConnect={vi.fn()} />);
+
+    const enableButton = await screen.findByRole('button', { name: '后续连接无需再验证' });
+    const disconnectButton = screen.getByRole('button', { name: '断开' });
+    expect(enableButton.compareDocumentPosition(disconnectButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(enableButton.getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(enableButton);
+    await waitFor(() => expect(desktop.setReconnectWithoutVerification).toHaveBeenCalledWith(true));
+    const trustedButton = await screen.findByRole('button', { name: '无需再验证' });
+    expect(trustedButton.getAttribute('aria-pressed')).toBe('true');
+    expect(trusted).toBe(true);
+
+    fireEvent.click(trustedButton);
+    await waitFor(() => expect(desktop.setReconnectWithoutVerification).toHaveBeenLastCalledWith(false));
+    const oneTimeButton = await screen.findByRole('button', { name: '一次性连接' });
+    expect(oneTimeButton.getAttribute('aria-pressed')).toBe('false');
+    expect(trusted).toBe(false);
+    expect(screen.getByRole('button', { name: '断开' })).toBeTruthy();
+
+    fireEvent.click(oneTimeButton);
+    await waitFor(() => expect(desktop.setReconnectWithoutVerification).toHaveBeenLastCalledWith(true));
+    expect(await screen.findByRole('button', { name: '无需再验证' })).toBeTruthy();
+  });
+
+  it('免验证设置保存失败时保留状态并显示原因', async () => {
+    desktop.getHostSnapshot.mockResolvedValue({
+      ...snapshot,
+      activeSession: { sessionId: 'session-1', controllerName: 'remoteFuture 控制端', startedTsMs: 1 },
+      reconnectWithoutVerification: false,
+    });
+    desktop.setReconnectWithoutVerification.mockRejectedValue('配置写入失败');
+    render(<HomePage onConnect={vi.fn()} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: '后续连接无需再验证' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe('设置失败：配置写入失败');
+    const button = screen.getByRole('button', { name: '后续连接无需再验证' });
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('button', { name: '断开' })).toBeTruthy();
   });
 });

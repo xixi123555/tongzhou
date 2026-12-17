@@ -37,6 +37,7 @@ pub fn host_options(config: &HostConfig) -> HostOptions {
         signal_url: config.signal_url.clone(),
         access_code: config.access_code.clone(),
         allow_incoming: config.allow_incoming,
+        trusted_controller_token_hashes: config.trusted_controller_token_hashes.clone(),
         quality: config.quality_preset(),
         force_software: config.force_software,
         synthetic: std::env::var("TZ_SYNTHETIC").ok().as_deref() == Some("1"),

@@ -1,0 +1,47 @@
+name: Server Linux Artifact
+
+# 没有 Docker 的 Windows / macOS 开发机在发布时从该工作流取 Linux 二进制。
+# 安装包归档提交只改动 artifacts/，不重复构建服务端。
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'artifacts/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CARGO_PROFILE_RELEASE_LTO: thin
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '4'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: 构建 7 个 Linux 服务端二进制
+        run: |
+          cargo build --locked --release \
+            -p tz-signaling \
+            -p tz-identity \
+            -p tz-audit-ledger \
+            -p tz-gateway \
+            -p tz-orchestrator \
+            -p tz-playbook \
+            -p tz-mcp-server
+          mkdir -p dist/server-linux-x86_64
+          cp target/release/tz-signaling target/release/tz-identity \
+            target/release/tz-audit-ledger target/release/tz-gateway \
+            target/release/tz-orchestrator target/release/tz-playbook \
+            target/release/tz-mcp-server dist/server-linux-x86_64/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-linux-x86_64
+          path: dist/server-linux-x86_64/*
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 6

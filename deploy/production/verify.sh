@@ -136,6 +136,12 @@ deployed_commit="$(remote "sed -n 's/^commit=//p' /etc/remotefuture/deploy-versi
 local_commit="$(git -C "${REPO_ROOT}" rev-parse --short HEAD 2>/dev/null || true)"
 if [ -n "${deployed_commit}" ] && [ "${deployed_commit}" = "${local_commit}" ]; then
   pass "线上版本与本地 HEAD 一致（${deployed_commit}）"
+elif [ -n "${deployed_commit}" ] && [ -n "${local_commit}" ] &&
+  git -C "${REPO_ROOT}" merge-base --is-ancestor "${deployed_commit}" HEAD 2>/dev/null &&
+  ! git -C "${REPO_ROOT}" diff --name-only "${deployed_commit}" HEAD |
+  grep -v '^artifacts/desktop/' | grep -q .; then
+  # 归档安装包只追加 artifacts/desktop/，不改变服务端源码；允许随后生成的产物提交。
+  pass "线上版本 ${deployed_commit} 与本地 ${local_commit} 的受版本控制源码一致（HEAD 仅追加桌面安装包归档）"
 else
   fail "线上版本 ${deployed_commit:-未知} 与本地 HEAD ${local_commit:-未知} 不一致"
 fi

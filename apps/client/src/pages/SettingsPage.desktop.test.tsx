@@ -28,6 +28,7 @@ const snapshot: DesktopHostSnapshot = {
   forceSoftware: false,
   emergencyStopped: false,
   activeSession: null,
+  reconnectWithoutVerification: false,
 };
 
 describe('SettingsPage（桌面端）', () => {

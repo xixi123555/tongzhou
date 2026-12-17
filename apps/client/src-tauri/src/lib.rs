@@ -35,6 +35,7 @@ pub fn run() {
             commands::set_allow_incoming,
             commands::set_signal_url,
             commands::disconnect_active,
+            commands::set_reconnect_without_verification,
             commands::probe_signal,
             commands::permission_status,
             commands::request_permission,
