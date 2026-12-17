@@ -63,7 +63,8 @@ trap 'rm -rf "${TMP_DIR}"' EXIT
 log "上传源码（${COMMIT}）..."
 SRC_TAR="${TMP_DIR}/src.tar.gz"
 git archive --format=tar.gz -o "${SRC_TAR}" HEAD
-remote "rm -rf /opt/remotefuture-src && mkdir -p /opt/remotefuture-src"
+# 保留 /opt/remotefuture-src/target 依赖缓存，只覆盖源码文件。
+remote "mkdir -p /opt/remotefuture-src"
 upload "${SRC_TAR}" "/tmp/remotefuture-src-${COMMIT}.tar.gz"
 remote "tar xzf /tmp/remotefuture-src-${COMMIT}.tar.gz -C /opt/remotefuture-src"
 

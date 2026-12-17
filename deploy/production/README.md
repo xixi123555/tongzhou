@@ -31,7 +31,7 @@ https://tthh.top/remotefuture/
 bash deploy/production/deploy.sh
 ```
 
-脚本会：上传 `git archive HEAD` 到 `/opt/remotefuture-src` → 写入构建目录的 cargo 镜像配置（rsproxy 稀疏索引，crates.io 索引在该主机网络上极慢，仅影响构建目录）→ 在目标机构建 7 个 Rust 二进制（`CARGO_BUILD_JOBS=1`、LTO thin、codegen-units=2）→ 本地构建网页控制端 → 上传二进制、网页与配置 → 在目标机安装 systemd 单元、环境文件、Nginx 片段并重启 → 运行 `verify.sh`。
+脚本会：上传 `git archive HEAD` 并覆盖解压到 `/opt/remotefuture-src`（保留 `target` 依赖缓存）→ 写入构建目录的 cargo 镜像配置（rsproxy 稀疏索引，crates.io 索引在该主机网络上极慢，仅影响构建目录）→ 在目标机构建 7 个 Rust 二进制（`CARGO_BUILD_JOBS=1`、LTO thin、codegen-units=2）→ 本地构建网页控制端 → 上传二进制、网页与配置 → 在目标机安装 systemd 单元、环境文件、Nginx 片段并重启 → 运行 `verify.sh`。
 
 只做验收：
 
