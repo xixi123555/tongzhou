@@ -91,3 +91,20 @@ fn setup_tray(app: &mut tauri::App) -> tauri::Result<()> {
     builder.build(app)?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    /// 部分网络链路会直接重置不带后量子密钥共享的 TLS 握手。旧版 WebView2（Chromium 123）
+    /// 默认不发送该密钥共享，必须显式开启 PostQuantumKyber，否则控制端连不上 wss 信令；
+    /// 同时保留 wry 默认关闭的 IE 右键菜单与 SmartScreen 特性。
+    #[test]
+    fn main_window_enables_post_quantum_key_agreement_for_webview2() {
+        let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json"))
+            .expect("tauri.conf.json 必须是合法 JSON");
+        let args = config["app"]["windows"][0]["additionalBrowserArgs"]
+            .as_str()
+            .expect("主窗口必须配置 additionalBrowserArgs");
+        assert!(args.contains("--enable-features=PostQuantumKyber"));
+        assert!(args.contains("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection"));
+    }
+}
