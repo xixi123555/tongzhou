@@ -35,6 +35,18 @@ pub fn parse_grant_template(value: &str) -> GrantTemplate {
     }
 }
 
+/// 选择当前平台的观测来源；目前仅 macOS 接入了无障碍树观测。
+fn local_observation_provider() -> anyhow::Result<Box<dyn tz_action::ObservationProvider>> {
+    #[cfg(target_os = "macos")]
+    {
+        Ok(Box::new(tz_action::MacAxObservationProvider))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        anyhow::bail!("本地动作服务当前只支持 macOS 无障碍树观测（Windows/Linux 待实现）")
+    }
+}
+
 /// 本地动作服务后端。
 pub struct LocalActionBackend {
     engine: Mutex<ActionEngine>,
@@ -50,17 +62,12 @@ impl LocalActionBackend {
         guard
             .accept_template(grant, now_ms(), "local-user")
             .map_err(|error| anyhow::anyhow!("生成本地授权失败: {error}"))?;
-        #[cfg(target_os = "macos")]
-        let provider = tz_action::MacAxObservationProvider;
-        #[cfg(not(target_os = "macos"))]
-        let provider = {
-            anyhow::bail!("本地动作服务当前只支持 macOS 无障碍树观测（Windows/Linux 待实现）")
-        };
+        let provider = local_observation_provider()?;
         let injector =
             tz_input::create_injector().map_err(|error| anyhow::anyhow!("初始化输入注入器失败: {error}"))?;
         let platform = tz_action::SystemPlatformOps;
         let approvals = Arc::new(Mutex::new(ApprovalStore::new()));
-        let engine = ActionEngine::new(Box::new(provider), injector, Box::new(platform), Box::new(guard))
+        let engine = ActionEngine::new(provider, injector, Box::new(platform), Box::new(guard))
             .with_approval_store(approvals.clone());
         Ok(Self { engine: Mutex::new(engine), approvals, bus: EventBus::new() })
     }

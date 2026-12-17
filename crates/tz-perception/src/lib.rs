@@ -7,6 +7,7 @@
 #[cfg(target_os = "macos")]
 pub mod macos_ax;
 pub mod set_of_marks;
+#[cfg(target_os = "macos")]
 pub use macos_ax::{
     invoke_matching, is_trusted, locate_element, observe_focused_application, set_value_matching,
 };

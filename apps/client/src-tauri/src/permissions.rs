@@ -3,6 +3,7 @@
 //! 被控端真正开始采集/注入时才需要权限，因此桌面端启动不强制弹窗，由界面提示按需授权。
 
 use serde::Serialize;
+#[cfg(target_os = "macos")]
 use std::process::Command;
 
 #[derive(Serialize)]
