@@ -1,0 +1,7 @@
+# 本地 Docker 构建容器使用的 cargo 源配置。
+# 生产主机的网络访问 crates.io 索引很慢，构建统一在本机完成，并走 rsproxy 稀疏索引。
+[source.crates-io]
+replace-with = "rsproxy-sparse"
+
+[source.rsproxy-sparse]
+registry = "sparse+https://rsproxy.cn/index/"

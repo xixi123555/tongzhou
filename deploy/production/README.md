@@ -31,7 +31,9 @@ https://tthh.top/remotefuture/
 bash deploy/production/deploy.sh
 ```
 
-脚本会：上传 `git archive HEAD` 并覆盖解压到 `/opt/remotefuture-src`（保留 `target` 依赖缓存）→ 写入构建目录的 cargo 镜像配置（rsproxy 稀疏索引，crates.io 索引在该主机网络上极慢，仅影响构建目录）→ 在目标机构建 7 个 Rust 二进制（`CARGO_BUILD_JOBS=1`、LTO thin、codegen-units=2）→ 本地构建网页控制端 → 上传二进制、网页与配置 → 在目标机安装 systemd 单元、环境文件、Nginx 片段并重启 → 运行 `verify.sh`。
+脚本会：在本机 Docker 中构建 7 个 `linux/amd64` Rust 二进制（不在 1.6GB 内存的生产主机上编译）→ 本地构建网页控制端 → 打包上传二进制、网页与配置 → 在目标机安装 systemd 单元、环境文件、Nginx 片段并重启 → 运行 `verify.sh`。
+
+二进制构建需要本机 Docker，默认使用镜像 `docker.m.daocloud.io/library/rust:1.93-bookworm`（可用 `TZ_RUST_IMAGE` 覆盖），cargo 源配置见 `cargo.mirror.toml`（rsproxy 稀疏索引，crates.io 索引在本机网络也很慢）。构建缓存保存在 Docker 卷 `tz-build-target` 与 `tz-cargo-registry`，产物输出到 `target/linux-x86_64/`。
 
 只做验收：
 
@@ -50,7 +52,6 @@ bash deploy/production/verify.sh
 | 服务环境文件 | `/etc/remotefuture/<服务名>.env`（root 600） |
 | systemd 模板单元 | `/etc/systemd/system/remotefuture@.service` |
 | Nginx 片段 | `/etc/nginx/snippets/remotefuture-https.conf`（含网关令牌，root 600）、`remotefuture-http.conf` |
-| 构建源码 | `/opt/remotefuture-src` |
 | 部署版本记录 | `/etc/remotefuture/deploy-version`（commit 与各二进制 sha256） |
 
 systemd 实例名：`remotefuture@tz-signaling`、`remotefuture@tz-identity`、`remotefuture@tz-audit-ledger`、`remotefuture@tz-gateway`、`remotefuture@tz-orchestrator`、`remotefuture@tz-playbook`、`remotefuture@tz-mcp-server`。
@@ -74,7 +75,7 @@ ssh -i ~/.ssh/id_ed25519 root@39.105.137.213 \
 - 未部署 TURN（目标机没有 coturn，且 TURN 端口未在安全组放行）；信令配置了公共 STUN `stun:stun.qq.com:3478`，对称 NAT 场景可能需要后续补 coturn。
 - 未启动 `tz-policy`（仅占位可执行程序）、`tz-notify`（P0 骨架）、`tz-compute-gateway`（需要目标机已有 Ollama/vLLM 上游与设备令牌，当前主机不具备）。
 - 网关目前仍是 `DevBackend` 占位后端（`observe`/`act` 不连接真实被控端）；网关令牌由 Nginx 注入意味着公网可访问该占位网关，接入真实被控端前必须先补认证与授权设计。
-- 目标机新增了 2GB `/swapfile`（写入 `/etc/fstab`），用于降低 1.6GB 内存主机上 cargo 构建的 OOM 风险。
+- 目标机新增了 2GB `/swapfile`（写入 `/etc/fstab`），用于缓解 1.6GB 内存主机的内存压力；部署构建已改为在本机 Docker 中完成。
 
 ## 排障
 
