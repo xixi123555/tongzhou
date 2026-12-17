@@ -33,6 +33,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_host_snapshot,
             commands::set_allow_incoming,
+            commands::set_signal_url,
             commands::disconnect_active,
             commands::permission_status,
             commands::request_permission,

@@ -8,6 +8,7 @@ mod signaling;
 
 pub use config::{load_or_create, save as save_config, HostConfig};
 pub use service::{HostEvent, HostOptions, HostService, HostSnapshot};
+pub use signaling::normalize_signal_url;
 
 /// 服务名，用于日志、指标与 trace 资源属性。
 pub const SERVICE_NAME: &str = "host";

@@ -35,6 +35,11 @@ export async function setAllowIncoming(value: boolean): Promise<void> {
   await invoke('set_allow_incoming', { value });
 }
 
+/** 更新本机被控端的中转服务器地址并立即重连；返回后端归一化后的地址。 */
+export async function setHostSignalUrl(url: string): Promise<string> {
+  return invoke<string>('set_signal_url', { url });
+}
+
 export async function disconnectActive(): Promise<void> {
   await invoke('disconnect_active');
 }

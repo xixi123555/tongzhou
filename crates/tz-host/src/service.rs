@@ -106,6 +106,8 @@ pub(crate) struct HostShared {
     pub emergency_stopped: AtomicBool,
     pub events: broadcast::Sender<HostEvent>,
     pub shutdown: watch::Sender<bool>,
+    /// 中转服务器地址变化时通知信令任务断开旧连接并立即重连。
+    pub signal_reload: watch::Sender<()>,
 }
 
 impl HostShared {
@@ -270,6 +272,7 @@ impl HostService {
         validate_device_id(&options.device_id).context("设备码必须是 9 位数字")?;
         let (events, _) = broadcast::channel(64);
         let (shutdown, _) = watch::channel(false);
+        let (signal_reload, _) = watch::channel(());
         let shared = Arc::new(HostShared {
             device_id: options.device_id,
             host_name: options.host_name,
@@ -285,6 +288,7 @@ impl HostService {
             emergency_stopped: AtomicBool::new(false),
             events,
             shutdown,
+            signal_reload,
         });
         let task_shared = shared.clone();
         runtime.spawn(async move {
@@ -307,6 +311,19 @@ impl HostService {
 
     pub fn set_allow_incoming(&self, allow: bool) {
         *self.shared.allow_incoming.write().unwrap_or_else(|e| e.into_inner()) = allow;
+    }
+
+    /// 更新中转服务器地址并立即重连；地址由调用方校验并归一化。
+    pub fn set_signal_url(&self, signal_url: String) {
+        {
+            let mut current = self.shared.signal_url.write().unwrap_or_else(|e| e.into_inner());
+            if *current == signal_url {
+                return;
+            }
+            *current = signal_url;
+        }
+        self.shared.set_signal_state(false, Some("正在连接新的中转服务器".into()));
+        self.shared.signal_reload.send_replace(());
     }
 
     /// 主动结束当前会话。

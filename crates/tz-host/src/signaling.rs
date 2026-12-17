@@ -19,13 +19,14 @@ const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(15);
 
 pub(crate) async fn run(shared: Arc<HostShared>) {
     let mut shutdown = shared.shutdown.subscribe();
+    let mut reload = shared.signal_reload.subscribe();
     let mut backoff = 1u64;
     loop {
         if *shutdown.borrow() {
             break;
         }
         let url = normalize_signal_url(&shared.signal_url());
-        let registered = match run_connection(&shared, &url, &mut shutdown).await {
+        let registered = match run_connection(&shared, &url, &mut shutdown, &mut reload).await {
             Ok(registered) => registered,
             Err(error) => {
                 tracing::warn!(%url, error = %error, "被控端信令连接失败");
@@ -36,12 +37,22 @@ pub(crate) async fn run(shared: Arc<HostShared>) {
         if *shutdown.borrow() {
             break;
         }
+        // 地址在连接期间被修改：不进入退避，直接用新地址重连。
+        if normalize_signal_url(&shared.signal_url()) != url {
+            backoff = 1;
+            shared.cancel_all("signal_disconnected");
+            continue;
+        }
         shared.set_signal_state(false, Some("信令连接已断开，正在重连".into()));
         shared.cancel_all("signal_disconnected");
         let delay = if registered { 1 } else { backoff.min(30) };
         backoff = (backoff * 2).min(30);
         tokio::select! {
             _ = tokio::time::sleep(Duration::from_secs(delay)) => {}
+            changed = reload.changed() => {
+                if changed.is_err() { break; }
+                backoff = 1;
+            }
             changed = shutdown.changed() => {
                 if changed.is_err() || *shutdown.borrow() { break; }
             }
@@ -76,11 +87,16 @@ async fn run_connection(
     shared: &Arc<HostShared>,
     url: &str,
     shutdown: &mut watch::Receiver<bool>,
+    reload: &mut watch::Receiver<()>,
 ) -> Result<bool> {
     let connect = tokio::time::timeout(Duration::from_secs(10), tokio_tungstenite::connect_async(url));
     let (ws, _response) = tokio::select! {
         result = connect => result.map_err(|_| anyhow!("连接信令服务超时"))??,
         changed = shutdown.changed() => {
+            changed.map_err(|_| anyhow!("信令任务已停止"))?;
+            return Ok(false);
+        }
+        changed = reload.changed() => {
             changed.map_err(|_| anyhow!("信令任务已停止"))?;
             return Ok(false);
         }
@@ -192,6 +208,9 @@ async fn run_connection(
                 if changed.is_err() || *shutdown.borrow() {
                     return Ok(registered);
                 }
+            }
+            _ = reload.changed() => {
+                return Ok(registered);
             }
         }
     }

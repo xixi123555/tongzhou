@@ -1,12 +1,14 @@
 // remoteFuture 控制端应用外壳：首页与远程会话页之间的切换。
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { HomePage } from './pages/HomePage';
 import { SessionPage } from './pages/SessionPage';
 import { TaskCenterPage } from './pages/TaskCenterPage';
 import { ParentHelpPage } from './pages/ParentHelpPage';
 import { ApprovalInboxPage } from './pages/ApprovalInboxPage';
 import { ReplayPage } from './pages/ReplayPage';
+import { SettingsPage } from './pages/SettingsPage';
 import { resolveSignalUrl } from './lib/signalUrl';
+import { applyTheme } from './lib/theme';
 import { useAppStore } from './store';
 
 interface ActiveConnection {
@@ -17,11 +19,16 @@ interface ActiveConnection {
 
 export function App() {
   const signalUrlSetting = useAppStore((state) => state.signalUrl);
+  const theme = useAppStore((state) => state.theme);
   const [connection, setConnection] = useState<ActiveConnection | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [view, setView] = useState<'home' | 'tasks' | 'parent' | 'approvals' | 'replay'>('home');
+  const [view, setView] = useState<'home' | 'tasks' | 'parent' | 'settings' | 'approvals' | 'replay'>('home');
   const [replayTaskId, setReplayTaskId] = useState<string | null>(null);
   const signalUrl = resolveSignalUrl(signalUrlSetting);
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
 
   if (connection) {
     return (
@@ -56,6 +63,10 @@ export function App() {
     return <ParentHelpPage onBack={() => setView('home')} />;
   }
 
+  if (view === 'settings') {
+    return <SettingsPage onBack={() => setView('home')} />;
+  }
+
   if (view === 'approvals') {
     return <ApprovalInboxPage onBack={() => setView('home')} />;
   }
@@ -64,6 +75,7 @@ export function App() {
     <HomePage
       onOpenTasks={() => setView('tasks')}
       onOpenParent={() => setView('parent')}
+      onOpenSettings={() => setView('settings')}
       onOpenApprovals={() => setView('approvals')}
       onConnect={(deviceId, accessCode) => {
         setAttempt((value) => value + 1);

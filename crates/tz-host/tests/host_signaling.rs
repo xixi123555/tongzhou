@@ -283,3 +283,70 @@ async fn emergency_stop_rejects_new_connections_until_local_reset() {
     server.shutdown();
     server.wait().await;
 }
+
+#[tokio::test]
+async fn host_reconnects_after_signal_url_change() {
+    let old_server = tz_signaling::bind("127.0.0.1:0".parse().unwrap(), SignalingConfig::default())
+        .await
+        .expect("启动旧信令失败");
+    let new_server = tz_signaling::bind("127.0.0.1:0".parse().unwrap(), SignalingConfig::default())
+        .await
+        .expect("启动新信令失败");
+    let service = HostService::start(
+        HostOptions {
+            device_id: "333444555".to_owned(),
+            host_name: "切换信令测试主机".to_owned(),
+            signal_url: format!("ws://{}/ws", old_server.addr),
+            access_code: "abc234".to_owned(),
+            allow_incoming: true,
+            quality: QualityPreset::Auto,
+            force_software: true,
+            synthetic: true,
+        },
+        &tokio::runtime::Handle::current(),
+    )
+    .expect("启动被控端失败");
+    wait_host_online(&service).await;
+
+    let new_url = format!("ws://{}/ws", new_server.addr);
+    service.set_signal_url(new_url.clone());
+    let mut online = false;
+    for _ in 0..100 {
+        let snapshot = service.snapshot();
+        if snapshot.signal_url == new_url && snapshot.signal_connected {
+            online = true;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert!(online, "切换中转服务器后未在时限内上线");
+
+    // 通过新服务器发起连接，确认被控端确实已登记到新地址。
+    let (mut sink, mut stream) = {
+        let (ws, _) = tokio_tungstenite::connect_async(&new_url).await.expect("连接新信令失败");
+        ws.split()
+    };
+    send(
+        &mut sink,
+        Kind::ConnectRequest(ConnectRequest {
+            request_id: "switch-1".into(),
+            device_id: "333444555".into(),
+            access_code: "abc234".into(),
+            controller_name: "测试".into(),
+            controller_token: String::new(),
+        }),
+    )
+    .await;
+    match recv(&mut stream).await.kind {
+        Some(Kind::ConnectResult(result)) => {
+            assert!(result.accepted, "拒绝原因: {}", result.reason);
+        }
+        other => panic!("期望 ConnectResult，收到 {other:?}"),
+    }
+
+    service.stop();
+    old_server.shutdown();
+    old_server.wait().await;
+    new_server.shutdown();
+    new_server.wait().await;
+}

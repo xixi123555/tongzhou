@@ -19,18 +19,24 @@ export interface HomePageProps {
   onConnect: (deviceId: string, accessCode: string) => void;
   onOpenTasks?: () => void;
   onOpenParent?: () => void;
+  onOpenSettings?: () => void;
   onOpenApprovals?: () => void;
 }
 
-export function HomePage({ onConnect, onOpenTasks, onOpenParent, onOpenApprovals }: HomePageProps) {
+export function HomePage({
+  onConnect,
+  onOpenTasks,
+  onOpenParent,
+  onOpenSettings,
+  onOpenApprovals,
+}: HomePageProps) {
   const [deviceId, setDeviceId] = useState('');
   const [accessCode, setAccessCode] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [theme, setTheme] = useState<'light' | 'dark'>(() =>
-    typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
-  );
   const codeRef = useRef<HTMLInputElement>(null);
   const recent = useAppStore((state) => state.recent);
+  const theme = useAppStore((state) => state.theme);
+  const setTheme = useAppStore((state) => state.setTheme);
   const desktop = isDesktop();
   const [host, setHost] = useState<DesktopHostSnapshot | null>(null);
   const [permission, setPermission] = useState<DesktopPermissionStatus | null>(null);
@@ -98,9 +104,7 @@ export function HomePage({ onConnect, onOpenTasks, onOpenParent, onOpenApprovals
   };
 
   const toggleTheme = () => {
-    const next = theme === 'light' ? 'dark' : 'light';
-    document.documentElement.dataset.theme = next;
-    setTheme(next);
+    setTheme(theme === 'light' ? 'dark' : 'light');
   };
 
   const handleSubmit = (event: FormEvent) => {
@@ -144,6 +148,11 @@ export function HomePage({ onConnect, onOpenTasks, onOpenParent, onOpenApprovals
             {onOpenParent && (
               <Button variant="secondary" size="sm" onClick={onOpenParent}>
                 {t('home.parent')}
+              </Button>
+            )}
+            {onOpenSettings && (
+              <Button variant="secondary" size="sm" onClick={onOpenSettings}>
+                {t('home.settings')}
               </Button>
             )}
             {onOpenApprovals && (
