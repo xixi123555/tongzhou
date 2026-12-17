@@ -7,6 +7,7 @@ HOST="${TZ_DEPLOY_HOST:-39.105.137.213}"
 DEPLOY_USER="${TZ_DEPLOY_USER:-root}"
 SSH_KEY="${TZ_DEPLOY_SSH_KEY:-${HOME}/.ssh/id_ed25519}"
 WEB_DOMAIN="${TZ_WEB_DOMAIN:-tthh.top}"
+TURN_PUBLIC_IP="${TZ_TURN_PUBLIC_IP:-${HOST}}"
 SERVICES=(
   tz-signaling
   tz-identity
@@ -88,7 +89,7 @@ remote "tar xzf '/tmp/remotefuture-release-${COMMIT}.tar.gz' -C '${PAYLOAD}' && 
   rm -f '/tmp/remotefuture-release-${COMMIT}.tar.gz'"
 
 log "在目标机安装并切换服务..."
-remote "DEPLOY_COMMIT='${COMMIT}' WEB_DOMAIN='${WEB_DOMAIN}' PAYLOAD_DIR='${PAYLOAD}' \
+remote "DEPLOY_COMMIT='${COMMIT}' WEB_DOMAIN='${WEB_DOMAIN}' TURN_PUBLIC_IP='${TURN_PUBLIC_IP}' PAYLOAD_DIR='${PAYLOAD}' \
   bash '${PAYLOAD}/install-remote.sh'"
 
 log "执行公网与远程状态验收..."

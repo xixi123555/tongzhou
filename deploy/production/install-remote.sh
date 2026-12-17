@@ -16,10 +16,17 @@ SERVICES=(
   tz-mcp-server
 )
 PORTS="7002 7003 7004 7005 7006 7007 7010 7020"
+TURN_PORT=3478
+TURN_MIN_PORT=49160
+TURN_MAX_PORT=49200
+TURN_UNIT=remotefuture-coturn.service
+TURN_UNIT_FILE="/etc/systemd/system/${TURN_UNIT}"
+TURN_CONFIG="/etc/remotefuture/coturn.conf"
 
 PAYLOAD_DIR="${PAYLOAD_DIR:-}"
 DEPLOY_COMMIT="${DEPLOY_COMMIT:-unknown}"
 WEB_DOMAIN="${WEB_DOMAIN:-tthh.top}"
+TURN_PUBLIC_IP="${TURN_PUBLIC_IP:-39.105.137.213}"
 ENV_DIR=/etc/remotefuture
 BIN_DIR=/usr/local/bin
 WEB_DEST=/var/www/html/remotefuture
@@ -75,6 +82,98 @@ write_env() {
   mv -f "${tmp}" "${target}"
 }
 
+# 放行本机防火墙；阿里云安全组仍需在控制台放行同样的端口。
+open_turn_firewall() {
+  if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q '^Status: active'; then
+    ufw allow "${TURN_PORT}/udp" >/dev/null
+    ufw allow "${TURN_PORT}/tcp" >/dev/null
+    ufw allow "${TURN_MIN_PORT}:${TURN_MAX_PORT}/udp" >/dev/null
+  fi
+  if command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then
+    firewall-cmd --permanent --add-port="${TURN_PORT}/udp" >/dev/null
+    firewall-cmd --permanent --add-port="${TURN_PORT}/tcp" >/dev/null
+    firewall-cmd --permanent --add-port="${TURN_MIN_PORT}-${TURN_MAX_PORT}/udp" >/dev/null
+    firewall-cmd --reload >/dev/null
+  fi
+}
+
+# 安装并启动 coturn。TURN 是异地控制端连到这个对称 NAT 被控端的唯一通道：
+# 公网 3478/udp、3478/tcp 与中继端口段必须映射到实例内网 IP，否则候选地址不可达。
+setup_turn() {
+  local secret="$1"
+  if ! command -v turnserver >/dev/null 2>&1; then
+    log "安装 coturn..."
+    if command -v apt-get >/dev/null 2>&1; then
+      DEBIAN_FRONTEND=noninteractive apt-get update -qq || log "apt-get update 失败，尝试使用已有缓存"
+      DEBIAN_FRONTEND=noninteractive apt-get install -y -qq coturn || fail "apt-get 安装 coturn 失败"
+    elif command -v dnf >/dev/null 2>&1; then
+      dnf install -y -q coturn || fail "dnf 安装 coturn 失败"
+    elif command -v yum >/dev/null 2>&1; then
+      yum install -y -q coturn || fail "yum 安装 coturn 失败"
+    else
+      fail "找不到 turnserver 且没有受支持的包管理器，无法启用 TURN"
+    fi
+  fi
+  command -v turnserver >/dev/null 2>&1 || fail "coturn 安装后找不到 turnserver"
+
+  local private_ip
+  private_ip="$(ip -4 route get 1.1.1.1 2>/dev/null |
+    awk '{for (i = 1; i <= NF; i++) if ($i == "src") { print $(i + 1); exit }}')"
+  [ -n "${private_ip}" ] || fail "无法取得本机内网 IP，TURN 未配置"
+
+  # 发行版自带的 coturn.service 会用默认配置抢占 3478，这里改用受管的独立单元。
+  systemctl disable --now coturn.service >/dev/null 2>&1 || true
+  local turn_config_lines=(
+    "# remoteFuture TURN 中继；由 deploy/production/install-remote.sh 生成，请勿手改。"
+    "realm=${WEB_DOMAIN}"
+    "fingerprint"
+    "use-auth-secret"
+    "static-auth-secret=${secret}"
+    "listening-port=${TURN_PORT}"
+    "listening-ip=${private_ip}"
+    "relay-ip=${private_ip}"
+    "external-ip=${TURN_PUBLIC_IP}/${private_ip}"
+    "min-port=${TURN_MIN_PORT}"
+    "max-port=${TURN_MAX_PORT}"
+    "no-cli"
+    "no-tls"
+    "no-dtls"
+    "log-file=stdout"
+  )
+  ( umask 027; printf '%s\n' "${turn_config_lines[@]}" > "${TURN_CONFIG}.tmp" )
+  if getent group turnserver >/dev/null 2>&1; then
+    chown "root:turnserver" "${TURN_CONFIG}.tmp"
+  fi
+  chmod 0640 "${TURN_CONFIG}.tmp"
+  mv -f "${TURN_CONFIG}.tmp" "${TURN_CONFIG}"
+
+  local turn_user_lines=""
+  if id -u turnserver >/dev/null 2>&1 && getent group turnserver >/dev/null 2>&1; then
+    turn_user_lines=$'User=turnserver\nGroup=turnserver'
+  fi
+  cat > "${TURN_UNIT_FILE}" <<EOF
+[Unit]
+Description=remoteFuture TURN relay (coturn)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+${turn_user_lines}
+ExecStart=$(command -v turnserver) -c ${TURN_CONFIG}
+Restart=on-failure
+RestartSec=2
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+  systemctl daemon-reload
+  systemctl enable "${TURN_UNIT}" >/dev/null 2>&1 || fail "enable ${TURN_UNIT} 失败"
+  systemctl restart "${TURN_UNIT}" || fail "启动 ${TURN_UNIT} 失败"
+  open_turn_firewall
+}
+
 is_installed=0
 for service in "${SERVICES[@]}"; do
   if [ -f "${BIN_DIR}/${service}" ]; then
@@ -119,10 +218,16 @@ fi
 mv "${WEB_NEW}" "${WEB_DEST}"
 
 log "写入服务环境文件..."
+TURN_SECRET="$(read_env_value "${ENV_DIR}/tz-signaling.env" TZ_TURN_SECRET)"
+[ -n "${TURN_SECRET}" ] || TURN_SECRET="$(random_hex 32)"
+TURN_URLS="turn:${WEB_DOMAIN}:${TURN_PORT}?transport=udp,turn:${WEB_DOMAIN}:${TURN_PORT}?transport=tcp"
 write_env "${ENV_DIR}/tz-signaling.env" \
   "RUST_LOG=info" \
   "TZ_SIGNALING_ADDR=127.0.0.1:7002" \
-  "TZ_ICE_SERVERS='[{\"urls\":[\"stun:stun.qq.com:3478\"]}]'"
+  "TZ_ICE_SERVERS='[{\"urls\":[\"stun:stun.cloudflare.com:3478\",\"stun:stun.miwifi.com:3478\"]}]'" \
+  "TZ_TURN_URL=${TURN_URLS}" \
+  "TZ_TURN_SECRET=${TURN_SECRET}" \
+  "TZ_TURN_TTL_SECS=3600"
 write_env "${ENV_DIR}/tz-identity.env" \
   "RUST_LOG=info" \
   "TZ_IDENTITY_ADDR=127.0.0.1:7003"
@@ -149,6 +254,8 @@ write_env "${ENV_DIR}/tz-mcp-server.env" \
   "TZ_MCP_TRANSPORT=http" \
   "TZ_MCP_HTTP_ADDR=127.0.0.1:7007" \
   "TZ_MCP_TOKEN=${MCP_TOKEN}"
+
+setup_turn "${TURN_SECRET}"
 
 log "安装 systemd 模板单元..."
 install -m 0644 "${PAYLOAD_DIR}/systemd/remotefuture@.service" "${UNIT_DEST}"
@@ -178,6 +285,19 @@ if [ -n "${inactive}" ]; then
   fail "服务未进入 active：${inactive}"
 fi
 
+turn_active=""
+for _ in $(seq 1 30); do
+  if systemctl is-active --quiet "${TURN_UNIT}"; then
+    turn_active=1
+    break
+  fi
+  sleep 0.5
+done
+if [ -z "${turn_active}" ]; then
+  journalctl -u "${TURN_UNIT}" -n 30 --no-pager >&2 || true
+  fail "TURN 服务未进入 active：${TURN_UNIT}"
+fi
+
 not_listening=""
 for _ in $(seq 1 30); do
   not_listening=""
@@ -190,6 +310,20 @@ for _ in $(seq 1 30); do
   sleep 0.5
 done
 [ -z "${not_listening}" ] || fail "端口未监听：${not_listening}"
+
+turn_listening=""
+for _ in $(seq 1 20); do
+  if ss -lun | awk '{print $4}' | grep -qE ":${TURN_PORT}\$" &&
+    ss -ltn | awk '{print $4}' | grep -qE ":${TURN_PORT}\$"; then
+    turn_listening=1
+    break
+  fi
+  sleep 0.5
+done
+if [ -z "${turn_listening}" ]; then
+  journalctl -u "${TURN_UNIT}" -n 30 --no-pager >&2 || true
+  fail "TURN 端口 ${TURN_PORT} 未同时监听 UDP/TCP"
+fi
 
 log "写入 Nginx 片段并接入 80/443 server 块..."
 install -d -m 0755 "${SNIPPET_DIR}"

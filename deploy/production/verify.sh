@@ -17,6 +17,8 @@ SERVICES=(
   tz-mcp-server
 )
 PORTS="7002 7003 7004 7005 7006 7007 7010 7020"
+TURN_UNIT=remotefuture-coturn.service
+TURN_PORT=3478
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
@@ -62,8 +64,17 @@ for service in "${SERVICES[@]}"; do
   fi
 done
 
+turn_active="$(remote "systemctl is-active '${TURN_UNIT}'" 2>/dev/null || true)"
+turn_enabled="$(remote "systemctl is-enabled '${TURN_UNIT}'" 2>/dev/null || true)"
+if [ "${turn_active}" = "active" ] && [ "${turn_enabled}" = "enabled" ]; then
+  pass "${TURN_UNIT} active/enabled"
+else
+  fail "${TURN_UNIT} 状态异常（active=${turn_active:-未知}, enabled=${turn_enabled:-未知}）"
+fi
+
 printf '== 远程本机监听端口 ==\n'
 listening="$(remote "ss -ltn | awk '{print \$4}'" 2>/dev/null || true)"
+listening_udp="$(remote "ss -lun | awk '{print \$4}'" 2>/dev/null || true)"
 for port in ${PORTS}; do
   if printf '%s\n' "${listening}" | grep -qE ":${port}\$"; then
     pass "127.0.0.1:${port} 已监听"
@@ -71,6 +82,28 @@ for port in ${PORTS}; do
     fail "端口 ${port} 未监听"
   fi
 done
+if printf '%s\n' "${listening}" | grep -qE ":${TURN_PORT}\$"; then
+  pass "TURN ${TURN_PORT}/tcp 已监听"
+else
+  fail "TURN ${TURN_PORT}/tcp 未监听"
+fi
+if printf '%s\n' "${listening_udp}" | grep -qE ":${TURN_PORT}\$"; then
+  pass "TURN ${TURN_PORT}/udp 已监听"
+else
+  fail "TURN ${TURN_PORT}/udp 未监听"
+fi
+
+printf '== TURN 信令配置 ==\n'
+if remote "grep -q '^TZ_TURN_URL=turn:' /etc/remotefuture/tz-signaling.env" 2>/dev/null; then
+  pass "信令已配置 TURN_URL"
+else
+  fail "信令环境文件缺少 TURN_URL"
+fi
+if remote "test -n \"\$(sed -n 's/^TZ_TURN_SECRET=//p' /etc/remotefuture/tz-signaling.env)\"" 2>/dev/null; then
+  pass "信令已配置 TURN 临时凭证密钥"
+else
+  fail "信令环境文件缺少 TURN_SECRET"
+fi
 
 printf '== Nginx HTTP 跳转（目标机本机验证） ==\n'
 redirect="$(remote "curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 5 \
