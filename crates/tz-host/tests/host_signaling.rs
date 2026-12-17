@@ -3,7 +3,7 @@
 use futures_util::{SinkExt, StreamExt};
 use prost::Message as _;
 use tokio_tungstenite::tungstenite::Message as WsMessage;
-use tz_host::{HostOptions, HostService};
+use tz_host::{probe_signal, HostOptions, HostService};
 use tz_signaling::SignalingConfig;
 use tz_types::tz::transport::v1::signaling_message::Kind;
 use tz_types::tz::transport::v1::QualityPreset;
@@ -349,4 +349,39 @@ async fn host_reconnects_after_signal_url_change() {
     old_server.wait().await;
     new_server.shutdown();
     new_server.wait().await;
+}
+
+#[tokio::test]
+async fn probe_signal_reports_reachability_without_knocking_host_offline() {
+    let server = tz_signaling::bind("127.0.0.1:0".parse().unwrap(), SignalingConfig::default())
+        .await
+        .expect("启动信令失败");
+    let url = format!("ws://{}/ws", server.addr);
+    let service = HostService::start(
+        HostOptions {
+            device_id: "444555666".to_owned(),
+            host_name: "探测测试主机".to_owned(),
+            signal_url: url.clone(),
+            access_code: "abc234".to_owned(),
+            allow_incoming: true,
+            quality: QualityPreset::Auto,
+            force_software: true,
+            synthetic: true,
+        },
+        &tokio::runtime::Handle::current(),
+    )
+    .expect("启动被控端失败");
+    wait_host_online(&service).await;
+
+    // 服务在跑：探测成功，且不能把常驻信令连接顶掉。
+    probe_signal(&url).await.expect("运行中的信令服务应探测成功");
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert!(service.snapshot().signal_connected, "探测后被控端应仍然在线");
+
+    // 服务停掉：探测必须失败，而不是假装连上了。
+    server.shutdown();
+    server.wait().await;
+    assert!(probe_signal(&url).await.is_err(), "服务停止后探测应失败");
+
+    service.stop();
 }

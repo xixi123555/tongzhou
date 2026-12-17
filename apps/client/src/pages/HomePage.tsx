@@ -12,6 +12,7 @@ import {
   getPermissionStatus,
   isDesktop,
   openPermissionSettings,
+  probeSignal,
   requestPermission,
   setAllowIncoming,
 } from '../lib/desktop';
@@ -38,6 +39,8 @@ export function HomePage({
   const [deviceId, setDeviceId] = useState('');
   const [accessCode, setAccessCode] = useState('');
   const [pastedInfo, setPastedInfo] = useState('');
+  // 配对信息输入默认收起：粘贴整段设备信息只是偶尔用的便捷入口。
+  const [pasteOpen, setPasteOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const codeRef = useRef<HTMLInputElement>(null);
   const recent = useAppStore((state) => state.recent);
@@ -47,6 +50,8 @@ export function HomePage({
   const [host, setHost] = useState<DesktopHostSnapshot | null>(null);
   const [permission, setPermission] = useState<DesktopPermissionStatus | null>(null);
   const [permissionGuideOpen, setPermissionGuideOpen] = useState(false);
+  const [probing, setProbing] = useState(false);
+  const [probeResult, setProbeResult] = useState<{ ok: boolean; text: string } | null>(null);
 
   const formatter = useMemo(
     () =>
@@ -107,6 +112,20 @@ export function HomePage({
 
   const handleOpenPermissionSettings = async (kind: PermissionKind) => {
     await openPermissionSettings(kind);
+  };
+
+  // 主动探测当前中转服务器是否可达；与被控端常驻信令连接互不影响。
+  const handleProbeSignal = async () => {
+    setProbing(true);
+    setProbeResult(null);
+    try {
+      const latencyMs = await probeSignal();
+      setProbeResult({ ok: true, text: t('home.signalProbeOk', { ms: latencyMs }) });
+    } catch (cause) {
+      setProbeResult({ ok: false, text: t('home.signalProbeFailed', { message: String(cause) }) });
+    } finally {
+      setProbing(false);
+    }
   };
 
   const toggleTheme = () => {
@@ -210,19 +229,45 @@ export function HomePage({
         <Card title={t('home.connectTitle')}>
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             <div className="flex w-full flex-col gap-1.5">
-              <label htmlFor="paste-device-info" className="text-sm font-medium text-text">
-                {t('home.pasteInfo')}
-              </label>
-              <textarea
-                id="paste-device-info"
-                rows={2}
-                value={pastedInfo}
-                placeholder={t('home.pasteInfoPlaceholder')}
-                autoComplete="off"
-                spellCheck={false}
-                onChange={(event) => applyPastedInfo(event.target.value)}
-                className="w-full rounded-control border border-border bg-surface px-3 py-2 text-sm text-text outline-none transition-colors duration-[120ms] ease-standard placeholder:text-gray-400 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
-              />
+              <Button
+                variant="ghost"
+                size="sm"
+                className="self-start"
+                aria-expanded={pasteOpen}
+                aria-controls="paste-device-info"
+                onClick={() => setPasteOpen((open) => !open)}
+                rightIcon={
+                  <svg
+                    className={`size-4 transition-transform duration-[120ms] ${pasteOpen ? 'rotate-90' : ''}`}
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M6 4l4 4-4 4"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                }
+              >
+                {t('home.pasteToggle')}
+              </Button>
+              {pasteOpen && (
+                <textarea
+                  id="paste-device-info"
+                  aria-label={t('home.pasteInfo')}
+                  rows={2}
+                  value={pastedInfo}
+                  placeholder={t('home.pasteInfoPlaceholder')}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={(event) => applyPastedInfo(event.target.value)}
+                  className="w-full rounded-control border border-border bg-surface px-3 py-2 text-sm text-text outline-none transition-colors duration-[120ms] ease-standard placeholder:text-gray-400 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+                />
+              )}
             </div>
             <Input
               label={t('home.deviceId')}
@@ -318,9 +363,22 @@ export function HomePage({
                   </div>
                   <div>
                     <p className="text-xs text-text-muted">{t('home.signalLabel')}</p>
-                    <Badge tone={host.signalConnected ? 'success' : 'warning'}>
-                      {host.signalConnected ? t('home.hostOnline') : t('home.hostOffline')}
-                    </Badge>
+                    <div className="flex items-center gap-2">
+                      <Badge tone={host.signalConnected ? 'success' : 'warning'}>
+                        {host.signalConnected ? t('home.hostOnline') : t('home.hostOffline')}
+                      </Badge>
+                      <Button variant="ghost" size="sm" loading={probing} onClick={() => void handleProbeSignal()}>
+                        {t('home.signalProbe')}
+                      </Button>
+                    </div>
+                    {probeResult && (
+                      <p
+                        role="status"
+                        className={`mt-1 text-xs ${probeResult.ok ? 'text-success-text' : 'text-danger-text'}`}
+                      >
+                        {probeResult.text}
+                      </p>
+                    )}
                   </div>
                 </div>
                 {host.activeSession && (

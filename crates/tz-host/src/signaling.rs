@@ -7,7 +7,7 @@ use futures_util::{SinkExt, StreamExt};
 use prost::Message as _;
 use rand::RngCore;
 use std::sync::{Arc, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::sync::{mpsc, watch};
 use tokio_tungstenite::tungstenite::Message as WsMessage;
 use tokio_tungstenite::Connector;
@@ -17,6 +17,9 @@ use tz_types::tz::transport::v1::{
 };
 
 const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(15);
+
+/// 连通性探测的握手超时；比常驻信令连接更短，避免界面长时间等待。
+const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub(crate) async fn run(shared: Arc<HostShared>) {
     let mut shutdown = shared.shutdown.subscribe();
@@ -82,6 +85,29 @@ pub fn normalize_signal_url(raw: &str) -> String {
         }
     }
     trimmed.to_owned()
+}
+
+/// 主动探测中转服务器是否可达，返回握手耗时。
+///
+/// 只做 WebSocket 握手后立即关闭，不发送登记消息：重复登记会把本机正在使用的
+/// 信令连接顶掉，探测必须与常驻连接互不影响。
+pub async fn probe_signal(raw_url: &str) -> Result<Duration> {
+    let url = normalize_signal_url(raw_url);
+    let started = Instant::now();
+    let connect = tokio::time::timeout(
+        PROBE_TIMEOUT,
+        tokio_tungstenite::connect_async_tls_with_config(&url, None, false, tls_connector(&url)),
+    );
+    let (mut ws, _response) = match connect.await {
+        Ok(Ok(connected)) => connected,
+        Ok(Err(error)) => {
+            tracing::warn!(%url, error = %error, "探测中转服务器失败");
+            return Err(anyhow!("无法连接到该地址"));
+        }
+        Err(_) => return Err(anyhow!("连接超时")),
+    };
+    let _ = ws.close(None).await;
+    Ok(started.elapsed())
 }
 
 async fn run_connection(

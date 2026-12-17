@@ -44,6 +44,11 @@ export async function disconnectActive(): Promise<void> {
   await invoke('disconnect_active');
 }
 
+/** 主动探测当前中转服务器是否可达，返回握手耗时（毫秒）；连不上时抛出原因。 */
+export async function probeSignal(): Promise<number> {
+  return invoke<number>('probe_signal');
+}
+
 export async function getPermissionStatus(): Promise<DesktopPermissionStatus> {
   return invoke<DesktopPermissionStatus>('permission_status');
 }

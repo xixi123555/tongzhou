@@ -40,6 +40,14 @@ pub fn disconnect_active(state: State<'_, AppState>) {
     state.host.disconnect_active();
 }
 
+/// 主动探测当前中转服务器是否可达，返回握手耗时（毫秒）。
+#[tauri::command]
+pub async fn probe_signal(state: State<'_, AppState>) -> Result<u64, String> {
+    let url = state.host.snapshot().signal_url;
+    let elapsed = tz_host::probe_signal(&url).await.map_err(|error| error.to_string())?;
+    Ok(elapsed.as_millis() as u64)
+}
+
 #[tauri::command]
 pub fn permission_status() -> PermissionStatus {
     permissions::status()
