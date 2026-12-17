@@ -102,12 +102,31 @@ pub async fn probe_signal(raw_url: &str) -> Result<Duration> {
         Ok(Ok(connected)) => connected,
         Ok(Err(error)) => {
             tracing::warn!(%url, error = %error, "探测中转服务器失败");
-            return Err(anyhow!("无法连接到该地址"));
+            return Err(anyhow!(describe_probe_error(&error)));
         }
         Err(_) => return Err(anyhow!("连接超时")),
     };
     let _ = ws.close(None).await;
-    Ok(started.elapsed())
+    let elapsed = started.elapsed();
+    tracing::info!(%url, elapsed_ms = elapsed.as_millis() as u64, "探测中转服务器成功");
+    Ok(elapsed)
+}
+
+/// 把握手错误翻译成界面能看懂的原因；原始错误只写日志，不直接暴露给界面。
+fn describe_probe_error(error: &tokio_tungstenite::tungstenite::Error) -> String {
+    use tokio_tungstenite::tungstenite::Error as WsError;
+    match error {
+        WsError::Io(io) => match io.kind() {
+            std::io::ErrorKind::ConnectionRefused => "服务器拒绝连接".to_owned(),
+            std::io::ErrorKind::ConnectionReset => "连接被重置".to_owned(),
+            std::io::ErrorKind::TimedOut => "连接超时".to_owned(),
+            _ => "网络不可达".to_owned(),
+        },
+        WsError::Tls(_) => "安全连接握手失败".to_owned(),
+        WsError::Http(response) => format!("服务器返回 HTTP {}", response.status().as_u16()),
+        WsError::Url(_) => "服务器地址无效".to_owned(),
+        _ => "握手失败".to_owned(),
+    }
 }
 
 async fn run_connection(
@@ -261,11 +280,15 @@ fn tls_connector(url: &str) -> Option<Connector> {
     let config = CONFIG.get_or_init(|| {
         let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
         let roots = rustls::RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-        let config = rustls::ClientConfig::builder_with_provider(provider)
+        let mut config = rustls::ClientConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
             .expect("rustls 默认协议版本必须与 aws-lc-rs 兼容")
             .with_root_certificates(roots)
             .with_no_client_auth();
+        // 必须关闭 TLS 会话恢复：这条链路会直接 RST 携带 PSK 的恢复握手。
+        // 同一进程里复用这份配置的第二条连接（连通性探测、被控端断线重连）
+        // 会 100% 被重置，表现为「已上线但探测失败」「掉线后再也连不回来」。
+        config.resumption = rustls::client::Resumption::disabled();
         Arc::new(config)
     });
     Some(Connector::Rustls(config.clone()))
@@ -342,5 +365,24 @@ mod tests {
 
         let provider = rustls::crypto::aws_lc_rs::default_provider();
         assert!(provider.kx_groups.iter().any(|group| group.name() == rustls::NamedGroup::X25519MLKEM768));
+    }
+
+    #[test]
+    fn tls_connector_disables_session_resumption() {
+        let Some(Connector::Rustls(config)) = tls_connector("wss://tthh.top/remotefuture/ws") else {
+            panic!("wss 地址应返回 Rustls 连接器");
+        };
+        // rustls 没有公开 Resumption 的字段，只能用 Debug 断言已换成「不保存会话」的实现。
+        let debug = format!("{:?}", config.resumption);
+        assert!(debug.contains("Disabled"), "会话恢复必须关闭，否则第二条连接会被链路重置：{debug}");
+    }
+
+    #[test]
+    fn probe_errors_are_described_without_internal_jargon() {
+        use tokio_tungstenite::tungstenite::Error as WsError;
+        let reset = WsError::Io(std::io::Error::from(std::io::ErrorKind::ConnectionReset));
+        assert_eq!(describe_probe_error(&reset), "连接被重置");
+        let refused = WsError::Io(std::io::Error::from(std::io::ErrorKind::ConnectionRefused));
+        assert_eq!(describe_probe_error(&refused), "服务器拒绝连接");
     }
 }
