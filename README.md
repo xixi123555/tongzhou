@@ -137,3 +137,7 @@ P1 阶段使用进程内存储（见 `docs/adr/0003-identity-in-memory-store.md`
 - 客观阻塞与替代建议：`docs/blockers.md`
 
 - 当前实施结论：`reports/FINAL_STATUS.md`
+
+## 生产部署
+
+云端服务与网页控制端已部署在 `https://tthh.top/remotefuture/`（主机 `39.105.137.213`，经现有 Nginx 443 反代，仅本机回环端口）。部署脚本、目标机布局、密钥位置与验收命令见 [deploy/production/README.md](deploy/production/README.md)。

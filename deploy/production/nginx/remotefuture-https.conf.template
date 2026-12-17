@@ -1,0 +1,71 @@
+# remoteFuture 公网入口（由 deploy/production/install-remote.sh 生成，勿手改）。
+# 本文件包含网关令牌，权限必须保持 root 600。
+
+location = /remotefuture {
+    return 301 /remotefuture/;
+}
+
+location = /remotefuture/health {
+    proxy_pass http://127.0.0.1:7002/health;
+}
+
+location = /remotefuture/ws {
+    proxy_pass http://127.0.0.1:7002/ws;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
+    proxy_buffering off;
+}
+
+location /remotefuture/api/ {
+    proxy_pass http://127.0.0.1:7010/;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_read_timeout 120s;
+}
+
+location /remotefuture/gateway/ {
+    proxy_pass http://127.0.0.1:7005/;
+    proxy_http_version 1.1;
+    # 网关令牌只保存在服务器上，由 Nginx 注入，不下发到浏览器。
+    proxy_set_header Authorization "Bearer __GATEWAY_TOKEN__";
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header Connection "";
+    proxy_buffering off;
+    proxy_read_timeout 3600s;
+}
+
+location = /remotefuture/mcp {
+    proxy_pass http://127.0.0.1:7007/mcp;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_read_timeout 300s;
+}
+
+location /remotefuture/assets/ {
+    root /var/www/html;
+    add_header Cache-Control "public, max-age=31536000, immutable" always;
+    try_files $uri =404;
+}
+
+location = /remotefuture/index.html {
+    root /var/www/html;
+    add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+    add_header Pragma "no-cache" always;
+    try_files $uri =404;
+}
+
+location /remotefuture/ {
+    root /var/www/html;
+    index index.html;
+    try_files $uri $uri/ /remotefuture/index.html;
+}

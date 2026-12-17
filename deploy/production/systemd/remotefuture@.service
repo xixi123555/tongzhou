@@ -1,0 +1,20 @@
+[Unit]
+Description=remoteFuture cloud service (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=remotefuture
+Group=remotefuture
+WorkingDirectory=/var/lib/remotefuture
+EnvironmentFile=/etc/remotefuture/%i.env
+ExecStart=/usr/local/bin/%i
+Restart=always
+RestartSec=2
+LimitNOFILE=65536
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
