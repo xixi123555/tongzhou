@@ -2,8 +2,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Badge, Button, Card, Dialog, EmptyState, IconButton, Input, Switch } from '@remotefuture/ui';
+import { CopyButton } from '../components/CopyButton';
 import { getLocale, t } from '../i18n';
 import { useAppStore } from '../store';
+import { parseConnectionInfo } from '../lib/clipboard';
 import {
   disconnectActive,
   getHostSnapshot,
@@ -35,6 +37,7 @@ export function HomePage({
 }: HomePageProps) {
   const [deviceId, setDeviceId] = useState('');
   const [accessCode, setAccessCode] = useState('');
+  const [pastedInfo, setPastedInfo] = useState('');
   const [error, setError] = useState<string | null>(null);
   const codeRef = useRef<HTMLInputElement>(null);
   const recent = useAppStore((state) => state.recent);
@@ -131,6 +134,15 @@ export function HomePage({
     codeRef.current?.focus();
   };
 
+  // 粘贴整段设备信息时自动拆出设备码与访问码；识别不到的那一项保留原输入。
+  const applyPastedInfo = (text: string) => {
+    setPastedInfo(text);
+    const info = parseConnectionInfo(text);
+    if (info.deviceId) setDeviceId(info.deviceId);
+    if (info.accessCode) setAccessCode(info.accessCode);
+    if (info.deviceId || info.accessCode) setError(null);
+  };
+
   return (
     <div className="min-h-screen bg-bg text-text">
       <header className="border-b border-border bg-surface">
@@ -197,6 +209,21 @@ export function HomePage({
       <main className="mx-auto grid max-w-5xl gap-6 px-4 py-8 lg:grid-cols-2">
         <Card title={t('home.connectTitle')}>
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+            <div className="flex w-full flex-col gap-1.5">
+              <label htmlFor="paste-device-info" className="text-sm font-medium text-text">
+                {t('home.pasteInfo')}
+              </label>
+              <textarea
+                id="paste-device-info"
+                rows={2}
+                value={pastedInfo}
+                placeholder={t('home.pasteInfoPlaceholder')}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(event) => applyPastedInfo(event.target.value)}
+                className="w-full rounded-control border border-border bg-surface px-3 py-2 text-sm text-text outline-none transition-colors duration-[120ms] ease-standard placeholder:text-gray-400 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+              />
+            </div>
             <Input
               label={t('home.deviceId')}
               placeholder={t('home.deviceIdPlaceholder')}
@@ -258,17 +285,36 @@ export function HomePage({
         </Card>
 
         {desktop && (
-          <Card title={t('home.localDeviceTitle')} className="lg:col-span-2">
+          <Card
+            title={
+              <span className="flex flex-wrap items-center gap-2">
+                {t('home.localDeviceTitle')}
+                {host && (
+                  <CopyButton
+                    text={`${t('home.deviceId')}: ${host.deviceId}\n${t('home.accessCode')}: ${host.accessCode}`}
+                    label={t('home.copyInfo')}
+                  />
+                )}
+              </span>
+            }
+            className="lg:col-span-2"
+          >
             {host && (
               <div className="space-y-4">
                 <div className="grid gap-4 sm:grid-cols-3">
                   <div>
                     <p className="text-xs text-text-muted">{t('home.deviceId')}</p>
-                    <p className="font-mono text-lg text-text">{host.deviceId}</p>
+                    <div className="flex items-center gap-1">
+                      <p className="font-mono text-lg text-text">{host.deviceId}</p>
+                      <CopyButton text={host.deviceId} label={t('home.copy')} />
+                    </div>
                   </div>
                   <div>
                     <p className="text-xs text-text-muted">{t('home.accessCode')}</p>
-                    <p className="font-mono text-lg text-text">{host.accessCode}</p>
+                    <div className="flex items-center gap-1">
+                      <p className="font-mono text-lg text-text">{host.accessCode}</p>
+                      <CopyButton text={host.accessCode} label={t('home.copy')} />
+                    </div>
                   </div>
                   <div>
                     <p className="text-xs text-text-muted">{t('home.signalLabel')}</p>
