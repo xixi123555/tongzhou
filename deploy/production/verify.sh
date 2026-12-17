@@ -72,6 +72,15 @@ for port in ${PORTS}; do
   fi
 done
 
+printf '== Nginx HTTP 跳转（目标机本机验证） ==\n'
+redirect="$(remote "curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 5 \
+  -H 'Host: ${WEB_DOMAIN}' http://127.0.0.1/remotefuture/" 2>/dev/null || true)"
+if [ "${redirect}" = "301 https://${WEB_DOMAIN}/remotefuture/" ]; then
+  pass "Nginx 将 /remotefuture/ 的 HTTP 请求跳转到 HTTPS"
+else
+  fail "Nginx HTTP 跳转不正确（实际：${redirect:-无响应}）"
+fi
+
 printf '== 公网 HTTPS / API / WebSocket 入口 ==\n'
 MCP_TOKEN="$(remote "sed -n 's/^TZ_MCP_TOKEN=//p' /etc/remotefuture/tz-mcp-server.env | head -n 1" 2>/dev/null || true)"
 public_output="$(TZ_VERIFY_DOMAIN="${WEB_DOMAIN}" TZ_VERIFY_BASE="${BASE}" \

@@ -88,14 +88,7 @@ async function checkWebSocket(url) {
   });
 }
 
-await checkStatus('原有 xTool 首页未受影响', `http://${domain}/`, 200);
-const redirect = await checkStatus('HTTP 首页跳转 HTTPS', `http://${domain}/remotefuture/`, 301);
-const location = redirect.headers.get('location') || '';
-if (redirect.status === 301 && location.startsWith(`https://${domain}/remotefuture/`)) {
-  pass('跳转地址指向 HTTPS 入口');
-} else {
-  fail(`跳转地址不正确（Location: ${location || '缺失'}）`);
-}
+await checkStatus('原有 xTool 首页未受影响', `https://${domain}/`, 200);
 const indexPage = await checkBody('网页控制端标题正确', `${base}/`, '<title>remoteFuture</title>');
 const firstAsset = indexPage.text.match(/\/remotefuture\/assets\/[^"']+/);
 if (firstAsset) {

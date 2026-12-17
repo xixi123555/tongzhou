@@ -76,6 +76,7 @@ ssh -i ~/.ssh/id_ed25519 root@39.105.137.213 \
 - 未启动 `tz-policy`（仅占位可执行程序）、`tz-notify`（P0 骨架）、`tz-compute-gateway`（需要目标机已有 Ollama/vLLM 上游与设备令牌，当前主机不具备）。
 - 网关目前仍是 `DevBackend` 占位后端（`observe`/`act` 不连接真实被控端）；网关令牌由 Nginx 注入意味着公网可访问该占位网关，接入真实被控端前必须先补认证与授权设计。
 - 目标机新增了 2GB `/swapfile`（写入 `/etc/fstab`），用于缓解 1.6GB 内存主机的内存压力；部署构建已改为在本机 Docker 中完成。
+- 公网访问请使用 HTTPS：目标机所在阿里云会对域名 `tthh.top` 的 80 端口做 ICP 备案校验，部分网络访问 `http://tthh.top/remotefuture/` 会收到 `403 Non-compliance ICP Filing`（`Server: Beaver`），与 Nginx 配置无关；Nginx 的 80→443 跳转在目标机本机验证通过。
 
 ## 排障
 
