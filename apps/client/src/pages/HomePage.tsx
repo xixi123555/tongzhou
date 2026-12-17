@@ -15,6 +15,9 @@ import {
 } from '../lib/desktop';
 import type { DesktopHostSnapshot, DesktopPermissionStatus, PermissionKind } from '../lib/desktop';
 
+// 部署在子路径（如 /remotefuture/）时，静态资源必须跟着 Vite base 走。
+const LOGO_URL = `${import.meta.env.BASE_URL}favicon.png`;
+
 export interface HomePageProps {
   onConnect: (deviceId: string, accessCode: string) => void;
   onOpenTasks?: () => void;
@@ -133,7 +136,7 @@ export function HomePage({
       <header className="border-b border-border bg-surface">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4">
           <div className="flex items-center gap-3">
-            <img src="/favicon.png" alt="" className="size-9 rounded-card shadow-1" />
+            <img src={LOGO_URL} alt="" className="size-9 rounded-card shadow-1" />
             <div>
               <p className="text-base font-semibold leading-tight">{t('app.name')}</p>
               <p className="text-xs text-text-muted">{t('app.tagline')}</p>
