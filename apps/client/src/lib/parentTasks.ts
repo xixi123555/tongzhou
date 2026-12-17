@@ -1,4 +1,4 @@
-// 父母端求助：将语音文本转为编排器异步任务（P6-1 接入部分）。
+// 一键求助：将语音文本转为编排器异步任务（P6-1 接入部分）。
 import { defaultOrchestratorUrl } from './tasks';
 
 const PARENT_DEVICE_STORAGE_KEY = 'tz.parentDeviceId';

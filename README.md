@@ -82,7 +82,7 @@ pnpm --filter @remotefuture/client tauri build   # 构建 remoteFuture.app / dmg
 
 首页右上角「设置」可切换浅色/深色主题，并配置中转服务器地址（`ws://` 或 `wss://`）。桌面端保存后会同步写入本机被控端配置并立即重连；网页端保存后用于连接其他设备。
 
-打包产物默认使用 `wss://tthh.top/remotefuture/ws`，本地开发默认使用 `ws://127.0.0.1:7002/ws`；可在构建时用 `VITE_TZ_SIGNAL_URL`（控制端）与 `TZ_DEFAULT_SIGNAL_URL`（被控端新配置）覆盖。
+打包产物默认使用 `wss://tthh.top/remotefuture/ws`，本地开发默认使用 `ws://127.0.0.1:7002/ws`；可在构建时用 `VITE_TZ_SIGNAL_URL`（控制端）与 `TZ_DEFAULT_SIGNAL_URL`（被控端新配置）覆盖。任务编排器同理：打包产物默认 `https://tthh.top/remotefuture/api`，本地开发默认 `http://127.0.0.1:7010`，可用 `VITE_ORCHESTRATOR_URL` 覆盖。
 
 ## AI 执行层（P3）
 

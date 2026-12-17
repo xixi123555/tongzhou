@@ -18,7 +18,7 @@ export interface ParentHelpScreenProps extends HTMLAttributes<HTMLElement> {
 }
 
 /**
- * 父母端界面（P6-1 / 方案 7.4.5）：一个超大“我需要帮助”按钮 + 语音输入；
+ * 求助界面（P6-1 / 方案 7.4.5）：一个超大“我需要帮助”按钮 + 语音输入；
  * 被远程协助时显示醒目提示条与红色“立即断开”按钮（字号 ≥ 20px）。
  */
 export function ParentHelpScreen({
@@ -36,7 +36,7 @@ export function ParentHelpScreen({
   const remote = state === 'remote_assist';
   return (
     <section
-      aria-label="父母端求助界面"
+      aria-label="一键求助界面"
       className={cn(
         'flex min-h-full w-full flex-col items-center justify-center gap-6 p-6 text-text',
         className,

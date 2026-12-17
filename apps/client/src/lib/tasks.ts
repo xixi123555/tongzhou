@@ -1,12 +1,27 @@
 // 异步任务 API 客户端：读取 tz-orchestrator 的 /v1/tasks（proto JSON），转换为任务中心使用的摘要。
 import type { AsyncTaskStatus, AsyncTaskSummary } from '@remotefuture/ui';
 
-const DEFAULT_ORCHESTRATOR_URL = 'http://127.0.0.1:7010';
+const DEV_ORCHESTRATOR_URL = 'http://127.0.0.1:7010';
+const PACKAGED_ORCHESTRATOR_URL = 'https://tthh.top/remotefuture/api';
 
-/** 默认编排器地址；可用 VITE_ORCHESTRATOR_URL 覆盖。 */
+/**
+ * 解析默认编排器地址。
+ *
+ * 显式配置 VITE_ORCHESTRATOR_URL 时优先；否则开发模式连本机编排器便于联调，
+ * 打包产物默认连生产云端（与信令地址同一策略）。
+ */
+export function defaultOrchestratorUrlFor(configured: string | undefined, dev: boolean): string {
+  const envUrl = configured?.trim();
+  if (envUrl) return envUrl;
+  return dev ? DEV_ORCHESTRATOR_URL : PACKAGED_ORCHESTRATOR_URL;
+}
+
+/** 当前构建环境下的默认编排器地址。 */
 export function defaultOrchestratorUrl(): string {
-  const configured = import.meta.env.VITE_ORCHESTRATOR_URL as string | undefined;
-  return (configured && configured.trim()) || DEFAULT_ORCHESTRATOR_URL;
+  return defaultOrchestratorUrlFor(
+    import.meta.env.VITE_ORCHESTRATOR_URL as string | undefined,
+    import.meta.env.DEV,
+  );
 }
 
 /** 把 tz.task.v1.TaskStatus 的 proto JSON 枚举名映射为任务中心状态。 */

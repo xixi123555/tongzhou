@@ -1,4 +1,4 @@
-// 父母端求助页（P6-1）：超大求助按钮 + 语音输入（浏览器 SpeechRecognition 作为云端回退；
+// 一键求助页（P6-1）：超大求助按钮 + 语音输入（浏览器 SpeechRecognition 作为云端回退；
 // 不支持时可打字），完成后在编排器创建求助任务并等待子女/AI 处理。
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, ParentHelpScreen } from '@remotefuture/ui';

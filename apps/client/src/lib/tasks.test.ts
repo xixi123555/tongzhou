@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   cancelTask,
+  defaultOrchestratorUrlFor,
   fetchTask,
   fetchTaskReplay,
   fetchTasks,
@@ -146,5 +147,14 @@ describe('tasks API adapter', () => {
   it('throws on non-2xx', async () => {
     const fetchImpl = vi.fn(async () => new Response('down', { status: 503 })) as unknown as typeof fetch;
     await expect(fetchTasks('http://x', fetchImpl)).rejects.toThrow('HTTP 503');
+  });
+
+  it('uses the cloud orchestrator in packaged builds and the local one in dev', () => {
+    expect(defaultOrchestratorUrlFor(undefined, false)).toBe('https://tthh.top/remotefuture/api');
+    expect(defaultOrchestratorUrlFor('  ', false)).toBe('https://tthh.top/remotefuture/api');
+    expect(defaultOrchestratorUrlFor(undefined, true)).toBe('http://127.0.0.1:7010');
+    expect(defaultOrchestratorUrlFor(' https://api.example.com/remotefuture/api ', false)).toBe(
+      'https://api.example.com/remotefuture/api',
+    );
   });
 });
