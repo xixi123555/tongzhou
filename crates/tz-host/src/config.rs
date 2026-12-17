@@ -10,6 +10,21 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use tz_types::tz::transport::v1::QualityPreset;
 
+const DEV_SIGNAL_URL: &str = "ws://127.0.0.1:7002/ws";
+const PACKAGED_SIGNAL_URL: &str = "wss://tthh.top/remotefuture/ws";
+
+/// 默认信令地址：编译时配置优先；开发构建连本机信令，打包产物连生产云信令。
+fn default_signal_url() -> String {
+    default_signal_url_for(option_env!("TZ_DEFAULT_SIGNAL_URL"), cfg!(debug_assertions))
+}
+
+fn default_signal_url_for(configured: Option<&str>, debug_build: bool) -> String {
+    if let Some(url) = configured.map(str::trim).filter(|url| !url.is_empty()) {
+        return url.to_owned();
+    }
+    if debug_build { DEV_SIGNAL_URL } else { PACKAGED_SIGNAL_URL }.to_owned()
+}
+
 /// 本地配置结构。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HostConfig {
@@ -29,7 +44,7 @@ impl HostConfig {
             device_id: random_device_id(),
             access_code: random_access_code(),
             host_name: "remoteFuture 主机".to_owned(),
-            signal_url: "ws://127.0.0.1:7002/ws".to_owned(),
+            signal_url: default_signal_url(),
             allow_incoming: true,
             quality: "auto".to_owned(),
             force_software: false,
@@ -144,5 +159,16 @@ mod tests {
         assert_eq!(created.device_id, reloaded.device_id);
         assert_eq!(created.access_code, reloaded.access_code);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn default_signal_url_depends_on_build_profile() {
+        assert_eq!(default_signal_url_for(None, true), "ws://127.0.0.1:7002/ws");
+        assert_eq!(default_signal_url_for(None, false), "wss://tthh.top/remotefuture/ws");
+        assert_eq!(default_signal_url_for(Some("  "), false), "wss://tthh.top/remotefuture/ws");
+        assert_eq!(
+            default_signal_url_for(Some(" wss://relay.example.com/ws "), false),
+            "wss://relay.example.com/ws"
+        );
     }
 }

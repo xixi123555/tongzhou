@@ -1,11 +1,23 @@
-// 信令地址解析：?signal= 查询参数 > 本地设置 > 构建时环境变量 > 本地开发默认值。
+// 信令地址解析：?signal= 查询参数 > 本地设置 > 构建时环境变量 > 构建模式默认值。
 
-const DEFAULT_SIGNAL_URL = 'ws://127.0.0.1:7002/ws';
+const DEV_SIGNAL_URL = 'ws://127.0.0.1:7002/ws';
+const PACKAGED_SIGNAL_URL = 'wss://tthh.top/remotefuture/ws';
 
-/** 构建时配置的默认信令地址；未配置时回退到本地开发地址。 */
+/**
+ * 解析构建默认信令地址。
+ *
+ * 显式配置 VITE_TZ_SIGNAL_URL 时优先；否则开发模式连本机信令便于联调，
+ * 打包产物默认连生产云信令。
+ */
+export function defaultSignalUrlFor(configured: string | undefined, dev: boolean): string {
+  const envUrl = configured?.trim();
+  if (envUrl) return envUrl;
+  return dev ? DEV_SIGNAL_URL : PACKAGED_SIGNAL_URL;
+}
+
+/** 当前构建环境下的默认信令地址。 */
 export function defaultSignalUrl(): string {
-  const envUrl = import.meta.env.VITE_TZ_SIGNAL_URL as string | undefined;
-  return envUrl && envUrl.trim() ? envUrl.trim() : DEFAULT_SIGNAL_URL;
+  return defaultSignalUrlFor(import.meta.env.VITE_TZ_SIGNAL_URL as string | undefined, import.meta.env.DEV);
 }
 
 /**
