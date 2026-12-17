@@ -46,7 +46,7 @@ docker run --rm --platform linux/amd64 \
   -e CARGO_BUILD_JOBS="${TZ_BUILD_JOBS:-8}" \
   -e CARGO_PROFILE_RELEASE_LTO=thin \
   -e CARGO_PROFILE_RELEASE_CODEGEN_UNITS=4 \
-  "${IMAGE}" bash -lc \
+  "${IMAGE}" bash -c \
   "rustc --version && cargo build --locked --release${BUILD_PACKAGES} && ${COPY_COMMANDS}true"
 
 for service in "${SERVICES[@]}"; do
