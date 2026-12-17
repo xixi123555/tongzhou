@@ -6,10 +6,11 @@ use anyhow::{anyhow, Result};
 use futures_util::{SinkExt, StreamExt};
 use prost::Message as _;
 use rand::RngCore;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use tokio::sync::{mpsc, watch};
 use tokio_tungstenite::tungstenite::Message as WsMessage;
+use tokio_tungstenite::Connector;
 use tz_types::tz::transport::v1::signaling_message::Kind;
 use tz_types::tz::transport::v1::{
     ConnectResult, HostHeartbeat, HostRegister, SessionEnd, SignalErrorCode as ErrorCode, SignalingMessage,
@@ -89,7 +90,10 @@ async fn run_connection(
     shutdown: &mut watch::Receiver<bool>,
     reload: &mut watch::Receiver<()>,
 ) -> Result<bool> {
-    let connect = tokio::time::timeout(Duration::from_secs(10), tokio_tungstenite::connect_async(url));
+    let connect = tokio::time::timeout(
+        Duration::from_secs(10),
+        tokio_tungstenite::connect_async_tls_with_config(url, None, false, tls_connector(url)),
+    );
     let (ws, _response) = tokio::select! {
         result = connect => result.map_err(|_| anyhow!("连接信令服务超时"))??,
         changed = shutdown.changed() => {
@@ -217,6 +221,30 @@ async fn run_connection(
     Ok(registered)
 }
 
+/// 构造信令 WebSocket 的 TLS 连接器。
+///
+/// 只用 `wss://` 才需要 TLS。进程里同时存在 ring 与 aws-lc-rs 两种 provider，
+/// 必须显式指定，不能依赖默认 provider；aws-lc-rs 的默认密钥交换包含
+/// X25519MLKEM768，与主流浏览器的 ClientHello 一致，可避免部分网络链路
+/// 对纯经典握手直接回 RST。
+fn tls_connector(url: &str) -> Option<Connector> {
+    if !url.starts_with("wss://") {
+        return None;
+    }
+    static CONFIG: OnceLock<Arc<rustls::ClientConfig>> = OnceLock::new();
+    let config = CONFIG.get_or_init(|| {
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+        let roots = rustls::RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+        let config = rustls::ClientConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .expect("rustls 默认协议版本必须与 aws-lc-rs 兼容")
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+        Arc::new(config)
+    });
+    Some(Connector::Rustls(config.clone()))
+}
+
 fn handle_connect_request(
     shared: &Arc<HostShared>,
     out_tx: &mpsc::UnboundedSender<SignalingMessage>,
@@ -279,5 +307,14 @@ mod tests {
         assert_eq!(normalize_signal_url("ws://127.0.0.1:7002"), "ws://127.0.0.1:7002/ws");
         assert_eq!(normalize_signal_url("ws://127.0.0.1:7002/"), "ws://127.0.0.1:7002/ws");
         assert_eq!(normalize_signal_url("ws://host/custom"), "ws://host/custom");
+    }
+
+    #[test]
+    fn tls_connector_matches_scheme_and_offers_post_quantum_group() {
+        assert!(tls_connector("ws://127.0.0.1:7002/ws").is_none());
+        assert!(tls_connector("wss://tthh.top/remotefuture/ws").is_some());
+
+        let provider = rustls::crypto::aws_lc_rs::default_provider();
+        assert!(provider.kx_groups.iter().any(|group| group.name() == rustls::NamedGroup::X25519MLKEM768));
     }
 }
