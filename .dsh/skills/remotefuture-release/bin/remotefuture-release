@@ -1,0 +1,217 @@
+#!/usr/bin/env bash
+# remoteFuture 发布入口：构建桌面安装包并替换本机应用、发布服务端到生产主机。
+# 依赖：git、pnpm、node、cargo（~/.cargo/bin）、docker（仅 server）、ssh/scp/nc。
+# 用法：.dsh/skills/remotefuture-release/bin/remotefuture-release <check|desktop|server|all|help>
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../../../.." && pwd)"
+cd "${REPO_ROOT}" || exit 1
+
+APP_BUNDLE_ID="com.remotefuture.app"
+APP_PATH="${REPO_ROOT}/target/release/bundle/macos/remoteFuture.app"
+DMG_DIR="${REPO_ROOT}/target/release/bundle/dmg"
+# 匹配正在运行的桌面端主进程（路径里带 .app/Contents/MacOS）
+APP_PROCESS_PATTERN="remoteFuture.app/Contents/MacOS"
+HOST="${TZ_DEPLOY_HOST:-39.105.137.213}"
+SSH_KEY="${TZ_DEPLOY_SSH_KEY:-${HOME}/.ssh/id_ed25519}"
+
+log() { printf '[release] %s\n' "$*"; }
+ok() { printf '  [通过] %s\n' "$*"; }
+FAILURES=0
+# 失败项计数：check 用它决定退出码，server 的体检失败则直接中止
+bad() {
+  FAILURES=$((FAILURES + 1))
+  printf '  [失败] %s\n' "$*"
+}
+die() {
+  printf '[release] 错误：%s\n' "$*" >&2
+  exit 1
+}
+
+# 本机公网 IP：22 端口被安全组拦截时，需要它去加白名单
+public_ip() {
+  curl -4 -s -m 8 https://ip.3322.net ||
+    curl -4 -s -m 8 https://myip.ipip.net ||
+    printf '未知'
+}
+
+# ---------- 体检（只读） ----------
+
+check_git() {
+  local branch head dirty
+  branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || printf '未知')"
+  head="$(git rev-parse --short HEAD 2>/dev/null || printf '未知')"
+  dirty="$(git status --porcelain)"
+  if [ "${branch}" = "main" ]; then
+    ok "当前分支 main（HEAD ${head}）"
+  else
+    bad "当前分支 ${branch}，发布只允许 main"
+  fi
+  if [ -z "${dirty}" ]; then
+    ok "工作区干净"
+  else
+    bad "工作区不干净，deploy.sh 会拒绝发布："
+    printf '%s\n' "${dirty}" | head -5 | sed 's/^/         /'
+  fi
+}
+
+check_docker() {
+  if docker info >/dev/null 2>&1; then
+    ok "本机 Docker 可用（服务端二进制在本机 Docker 构建）"
+  else
+    bad "本机 Docker 不可用，server 发布会在构建阶段失败"
+  fi
+}
+
+check_ssh() {
+  if [ ! -f "${SSH_KEY}" ]; then
+    bad "缺少 SSH 密钥 ${SSH_KEY}"
+    return
+  fi
+  if nc -z -G 8 "${HOST}" 22 >/dev/null 2>&1; then
+    ok "${HOST}:22 可达"
+  else
+    bad "${HOST}:22 超时：本机公网 IP $(public_ip)，需在阿里云安全组放行 22 端口"
+    return
+  fi
+  local uid deployed
+  uid="$(ssh -i "${SSH_KEY}" -o ConnectTimeout=10 -o BatchMode=yes "root@${HOST}" 'id -u' 2>/dev/null || printf '')"
+  if [ "${uid}" = "0" ]; then
+    ok "SSH 以 root 登录正常"
+  else
+    bad "SSH 登录失败或不是 root"
+    return
+  fi
+  deployed="$(ssh -i "${SSH_KEY}" -o ConnectTimeout=10 -o BatchMode=yes "root@${HOST}" \
+    "sed -n 's/^commit=//p' /etc/remotefuture/deploy-version 2>/dev/null" 2>/dev/null || printf '')"
+  if [ -n "${deployed}" ]; then
+    ok "线上版本 ${deployed}，本地 HEAD $(git rev-parse --short HEAD)"
+  else
+    bad "读取线上版本失败"
+  fi
+}
+
+check_app() {
+  if [ -d "${APP_PATH}" ]; then
+    ok "本机应用已存在：${APP_PATH}"
+  else
+    bad "本机应用不存在：${APP_PATH}（首次需要执行 desktop）"
+  fi
+  if pgrep -f "${APP_PROCESS_PATTERN}" >/dev/null 2>&1; then
+    ok "桌面端正在运行（desktop 会先退出它）"
+  else
+    ok "桌面端未运行"
+  fi
+}
+
+run_check() {
+  printf '== 发布前体检 ==\n'
+  check_git
+  check_docker
+  check_ssh
+  check_app
+  printf '体检结果：失败 %d 项\n' "${FAILURES}"
+  [ "${FAILURES}" -eq 0 ]
+}
+
+# ---------- 桌面端 ----------
+
+quit_app() {
+  pgrep -f "${APP_PROCESS_PATTERN}" >/dev/null 2>&1 || return 0
+  log "退出正在运行的桌面端…"
+  # 先走应用自己的退出流程；托盘常驻应用可能不响应，再退回 TERM
+  osascript -e "tell application id \"${APP_BUNDLE_ID}\" to quit" >/dev/null 2>&1 || true
+  local i
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    pgrep -f "${APP_PROCESS_PATTERN}" >/dev/null 2>&1 || return 0
+    sleep 1
+  done
+  pkill -TERM -f "${APP_PROCESS_PATTERN}" || true
+  sleep 2
+  if pgrep -f "${APP_PROCESS_PATTERN}" >/dev/null 2>&1; then
+    die "桌面端仍在运行，请手动从托盘退出后重试"
+  fi
+}
+
+build_desktop() {
+  export PATH="${HOME}/.cargo/bin:${PATH}"
+  command -v pnpm >/dev/null 2>&1 || die "缺少 pnpm"
+  log "构建桌面端（tauri build，含 .app 与 dmg）…"
+  # 不接管道，保证退出码就是构建结果的退出码
+  pnpm --filter @remotefuture/client tauri build || die "桌面端构建失败"
+}
+
+reset_tcc() {
+  [ "$(uname -s)" = "Darwin" ] || return 0
+  # 重新打包会改变 ad-hoc 签名，旧授权失效；重置后由用户在首页重新授权
+  tccutil reset ScreenCapture "${APP_BUNDLE_ID}" >/dev/null 2>&1 || true
+  tccutil reset Accessibility "${APP_BUNDLE_ID}" >/dev/null 2>&1 || true
+  log "已重置屏幕录制与辅助功能授权（需要用户重新授权）"
+}
+
+run_desktop() {
+  quit_app
+  build_desktop
+  [ -d "${APP_PATH}" ] || die "未生成 ${APP_PATH}"
+  log "产物："
+  du -sh "${APP_PATH}" "${DMG_DIR}"/*.dmg 2>/dev/null | sed 's/^/         /'
+  codesign -dv --verbose=2 "${APP_PATH}" 2>&1 |
+    grep -E '^(Identifier|Signature)=' | sed 's/^/         /'
+  reset_tcc
+  open "${APP_PATH}" || die "启动桌面端失败"
+  sleep 3
+  if pgrep -f "${APP_PROCESS_PATTERN}" >/dev/null 2>&1; then
+    ok "桌面端已替换并重新启动"
+  else
+    bad "桌面端未启动，请手动打开 ${APP_PATH}"
+  fi
+  log "请提醒用户：在应用首页重新点「授权屏幕录制」「授权辅助功能」并重启应用"
+}
+
+# ---------- 服务端 ----------
+
+run_server() {
+  log "发布前体检…"
+  check_git
+  check_docker
+  check_ssh
+  [ "${FAILURES}" -eq 0 ] || die "体检未通过（失败 ${FAILURES} 项），已中止发布"
+  log "执行 deploy/production/deploy.sh（本机 Docker 构建二进制 → 上传 → 安装 → verify.sh）…"
+  # pipefail 保证 tee 不会吞掉 deploy.sh 的退出码
+  bash deploy/production/deploy.sh 2>&1 | tee /tmp/remotefuture-deploy.log
+  local status=$?
+  if [ "${status}" -eq 0 ]; then
+    ok "服务端发布并验收通过"
+  else
+    die "服务端发布失败（退出码 ${status}），完整日志见 /tmp/remotefuture-deploy.log"
+  fi
+}
+
+usage() {
+  cat <<'EOF'
+用法：.dsh/skills/remotefuture-release/bin/remotefuture-release <命令>
+
+  check     发布前体检（只读）：分支/工作区、Docker、SSH 22 与线上版本、本机应用状态
+  desktop   构建桌面安装包并替换本机应用（退出旧进程 → tauri build → 重置 TCC → 重新启动）
+  server    发布服务端到生产主机（deploy/production/deploy.sh，末尾自动跑 verify.sh）
+  all       先 desktop 再 server
+  help      显示本帮助
+EOF
+}
+
+command="${1:-help}"
+case "${command}" in
+  check) run_check ;;
+  desktop) run_desktop ;;
+  server) run_server ;;
+  all)
+    run_desktop
+    run_server
+    ;;
+  help | -h | --help) usage ;;
+  *)
+    usage
+    exit 2
+    ;;
+esac
