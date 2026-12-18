@@ -1,17 +1,17 @@
 //! 被控端视频管线：采集 → H.264 编码 → WebRTC 媒体轨道。
 //!
-//! 采集/编码在独立线程运行，编码帧经有界通道交给异步写入任务；轨道写入由
-//! `TrackLocalStaticSample` 完成 RTP 打包。画质切换只改变码率与产出帧率，不重建采集器。
+//! 采集/编码在独立线程运行，编码帧经“只保留最新一帧”的槽位交给异步写入任务；轨道
+//! 写入由 `TrackLocalStaticSample` 完成 RTP 打包。画质切换只改变码率与产出帧率，不重建采集器。
 
+use crate::adaptive::{effective_bitrate, effective_fps, NetworkEstimate};
 use anyhow::{anyhow, Context, Result};
 use bytes::Bytes;
 use rtc::media::Sample;
 use rtc::rtp_transceiver::PayloadType;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tokio::sync::mpsc;
-use tokio::sync::oneshot;
+use tokio::sync::{oneshot, Notify};
 use tz_capture::{create_capturer, ScreenCapturer};
 use tz_codec::{create_encoder, EncoderSettings, VideoEncoder};
 use tz_types::tz::transport::v1::QualityPreset;
@@ -25,7 +25,41 @@ pub(crate) struct MediaOptions {
 
 struct EncodedPacket {
     data: Vec<u8>,
-    fps: u32,
+    captured_at: Instant,
+}
+
+/// 实时视频的发件箱：新帧覆盖尚未送出的旧帧，永不堆积过期画面。
+struct LatestValue<T> {
+    pending: Mutex<Option<T>>,
+    ready: Notify,
+}
+
+impl<T> LatestValue<T> {
+    fn new() -> Self {
+        Self { pending: Mutex::new(None), ready: Notify::new() }
+    }
+
+    fn put(&self, value: T) -> Option<T> {
+        let mut guard = self.pending.lock().unwrap_or_else(|error| error.into_inner());
+        let replaced = guard.replace(value);
+        self.ready.notify_one();
+        replaced
+    }
+
+    async fn take(&self) -> T {
+        loop {
+            // 先注册 waiter 再查槽位，避免生产者恰好在这两步之间唤醒后丢失通知。
+            let notified = self.ready.notified();
+            let value = {
+                let mut guard = self.pending.lock().unwrap_or_else(|error| error.into_inner());
+                guard.take()
+            };
+            if let Some(value) = value {
+                return value;
+            }
+            notified.await;
+        }
+    }
 }
 
 struct MediaControl {
@@ -81,6 +115,7 @@ pub(crate) async fn start_media(
     ssrc: u32,
     payload_type: PayloadType,
     initial_quality: QualityPreset,
+    network: NetworkEstimate,
     options: MediaOptions,
 ) -> Result<MediaSession> {
     let shutdown = Arc::new(AtomicBool::new(false));
@@ -88,11 +123,12 @@ pub(crate) async fn start_media(
     let quality = Arc::new(AtomicU8::new(quality_to_u8(initial_quality)));
     let control =
         MediaControl { shutdown: shutdown.clone(), force_idr: force_idr.clone(), quality: quality.clone() };
-    let (frames_tx, mut frames_rx) = mpsc::channel::<EncodedPacket>(6);
+    let frames = Arc::new(LatestValue::<EncodedPacket>::new());
     let (ready_tx, ready_rx) = oneshot::channel::<Result<(), String>>();
     let shutdown_thread = shutdown.clone();
     let force_idr_thread = force_idr.clone();
     let quality_thread = quality.clone();
+    let frames_thread = frames.clone();
 
     let thread = std::thread::Builder::new()
         .name("tz-host-media".into())
@@ -100,7 +136,9 @@ pub(crate) async fn start_media(
             let init = (|| -> Result<(Box<dyn ScreenCapturer>, Box<dyn VideoEncoder>)> {
                 let capturer = create_capturer(options.synthetic)?;
                 let screen = capturer.screen_info();
-                let (fps, bitrate) = quality_params(initial_quality);
+                let (preset_fps, max_bitrate) = quality_params(initial_quality);
+                let bitrate = effective_bitrate(max_bitrate, network.load(Ordering::Relaxed));
+                let fps = effective_fps(preset_fps, bitrate);
                 let encoder_settings = EncoderSettings {
                     width: screen.target_width,
                     height: screen.target_height,
@@ -123,37 +161,56 @@ pub(crate) async fn start_media(
             };
 
             let mut applied_quality = initial_quality;
+            let mut applied_bitrate =
+                effective_bitrate(quality_params(initial_quality).1, network.load(Ordering::Relaxed));
+            let mut applied_fps = effective_fps(quality_params(initial_quality).0, applied_bitrate);
             let mut last_encoded = None::<Instant>;
             let mut last_idr = Instant::now() - Duration::from_secs(10);
+            let mut last_adaptation = Instant::now();
             while !shutdown_thread.load(Ordering::SeqCst) {
                 let current_quality = u8_to_quality(quality_thread.load(Ordering::SeqCst));
-                if current_quality != applied_quality {
-                    let (_, bitrate) = quality_params(current_quality);
-                    if let Err(error) = encoder.set_bitrate(bitrate) {
-                        tracing::warn!(%error, "切换视频码率失败");
+                let quality_changed = current_quality != applied_quality;
+                if quality_changed || last_adaptation.elapsed() >= Duration::from_millis(250) {
+                    let (preset_fps, max_bitrate) = quality_params(current_quality);
+                    let estimate = network.load(Ordering::Relaxed);
+                    let next_bitrate = effective_bitrate(max_bitrate, estimate);
+                    let next_fps = effective_fps(preset_fps, next_bitrate);
+                    let should_update_bitrate = quality_changed
+                        || next_bitrate < applied_bitrate
+                        || next_bitrate > applied_bitrate.saturating_add(applied_bitrate / 8);
+                    if should_update_bitrate && next_bitrate != applied_bitrate {
+                        if let Err(error) = encoder.set_bitrate(next_bitrate) {
+                            tracing::warn!(%error, "切换视频码率失败");
+                        }
+                        applied_bitrate = next_bitrate;
+                        tracing::debug!(bitrate = applied_bitrate, estimate, "视频码率自适应");
+                    }
+                    if quality_changed || next_fps != applied_fps {
+                        applied_fps = next_fps;
+                        force_idr_thread.store(true, Ordering::SeqCst);
+                        tracing::info!(
+                            quality = quality_label(current_quality),
+                            bitrate = applied_bitrate,
+                            fps = applied_fps,
+                            "被控端应用画质设置"
+                        );
                     }
                     applied_quality = current_quality;
-                    force_idr_thread.store(true, Ordering::SeqCst);
-                    tracing::info!(quality = quality_label(current_quality), bitrate, "被控端应用画质设置");
+                    last_adaptation = Instant::now();
                 }
-                let (target_fps, _) = quality_params(current_quality);
-                let min_interval = Duration::from_micros(1_000_000 / target_fps.max(1) as u64);
+                let min_interval = Duration::from_micros(1_000_000 / applied_fps.max(1) as u64);
                 if let Some(last) = last_encoded {
-                    if last.elapsed() < min_interval {
-                        // 画质切到更低帧率时通过跳帧实现；不重建编码器。
-                        match capturer.next_frame(Duration::from_millis(8)) {
-                            Ok(_) => continue,
-                            Err(error) => {
-                                tracing::warn!(%error, "采集帧失败");
-                                std::thread::sleep(Duration::from_millis(50));
-                                continue;
-                            }
-                        }
+                    if let Some(remaining) = min_interval.checked_sub(last.elapsed()) {
+                        // 只等剩余帧间隔，不能通过再取一帧并丢弃来“等待”：DXGI 会在
+                        // 这段时间交付下一帧，被丢掉后就只能隔帧编码，60fps 目标会掉到 30fps。
+                        std::thread::sleep(remaining);
+                        continue;
                     }
                 }
                 match capturer.next_frame(Duration::from_millis(16)) {
                     Ok(Some(frame)) => {
-                        last_encoded = Some(Instant::now());
+                        let captured_at = Instant::now();
+                        last_encoded = Some(captured_at);
                         let periodic = last_idr.elapsed() >= Duration::from_secs(2);
                         let force = force_idr_thread.swap(false, Ordering::SeqCst) || periodic;
                         match encoder.encode(&frame, force) {
@@ -161,14 +218,9 @@ pub(crate) async fn start_media(
                                 if encoded.is_idr {
                                     last_idr = Instant::now();
                                 }
-                                if frames_tx
-                                    .try_send(EncodedPacket { data: encoded.data, fps: target_fps })
-                                    .is_err()
-                                {
-                                    // 接收端跟不上时新帧被丢弃（通道保留旧帧）；无论这帧是否正好
-                                    // 是关键帧，都要标记补发关键帧，避免 request_keyframe 被吞掉。
-                                    force_idr_thread.store(true, Ordering::SeqCst);
-                                }
+                                // 覆盖掉未发出的旧帧是正常背压：始终保留最新画面，不为每次覆盖
+                                // 强制关键帧，否则会形成“拥塞→关键帧→更拥塞”的循环。
+                                let _ = frames_thread.put(EncodedPacket { data: encoded.data, captured_at });
                             }
                             Ok(None) => {}
                             Err(error) => {
@@ -204,10 +256,26 @@ pub(crate) async fn start_media(
     }
 
     let shutdown_writer = shutdown.clone();
+    let frames_writer = frames.clone();
     let writer = tokio::spawn(async move {
-        while let Some(packet) = frames_rx.recv().await {
-            let duration = Duration::from_micros(1_000_000 / packet.fps.max(1) as u64);
-            let sample = Sample { data: Bytes::from(packet.data), duration, ..Sample::new(Instant::now()) };
+        let initial_interval =
+            Duration::from_micros(1_000_000 / quality_params(initial_quality).0.max(1) as u64);
+        let mut previous_capture = None::<Instant>;
+        loop {
+            let packet = frames_writer.take().await;
+            // RTP 的时间戳要按真实帧间隔推进。静止画面恢复后若仍按固定 60fps 模拟，
+            // 浏览器 jitter buffer 会把一整串帧误判成突发包。
+            let duration = previous_capture
+                .map(|previous| packet.captured_at.saturating_duration_since(previous))
+                .unwrap_or(initial_interval)
+                .clamp(Duration::from_millis(1), Duration::from_secs(5));
+            previous_capture = Some(packet.captured_at);
+            let sample = Sample {
+                data: Bytes::from(packet.data),
+                timestamp: packet.captured_at,
+                duration,
+                ..Sample::new(packet.captured_at)
+            };
             if let Err(error) = track.sample_writer(ssrc, payload_type).write_sample(&sample).await {
                 tracing::warn!(%error, "写入 WebRTC 视频样本失败");
                 // 结束采集线程，否则帧通道无人接收后采集编码会空转烧 CPU。
@@ -223,10 +291,10 @@ pub(crate) async fn start_media(
 /// 画质档位对应的（最大 fps，初始码率 bps）。
 pub(crate) const fn quality_params(preset: QualityPreset) -> (u32, u32) {
     match preset {
-        QualityPreset::Smooth => (30, 1_500_000),
-        QualityPreset::Hd => (60, 6_000_000),
-        QualityPreset::Original => (60, 12_000_000),
-        QualityPreset::Auto | QualityPreset::Unspecified => (60, 4_000_000),
+        QualityPreset::Smooth => (30, 3_000_000),
+        QualityPreset::Hd => (60, 10_000_000),
+        QualityPreset::Original => (60, 20_000_000),
+        QualityPreset::Auto | QualityPreset::Unspecified => (60, 8_000_000),
     }
 }
 
@@ -276,5 +344,14 @@ mod tests {
         let (hd_fps, hd_bps) = quality_params(QualityPreset::Hd);
         assert!(smooth_fps <= hd_fps);
         assert!(smooth_bps < hd_bps);
+    }
+
+    #[tokio::test]
+    async fn latest_value_replaces_unsent_frames() {
+        let slot = LatestValue::new();
+        assert!(slot.put(1).is_none());
+        assert_eq!(slot.put(2), Some(1));
+        assert_eq!(slot.take().await, 2);
+        assert!(slot.put(3).is_none());
     }
 }

@@ -137,7 +137,8 @@ impl WindowsCapturer {
         Ok(())
     }
 
-    fn capture_bgra(&mut self) -> Result<Option<Vec<u8>>> {
+    /// 将最新桌面帧写入复用的 `self.bgra`。成功返回 `true`，超时或重建时返回 `false`。
+    fn capture_bgra(&mut self) -> Result<bool> {
         if self.duplication.is_none() {
             self.recreate_duplication()?;
         }
@@ -151,14 +152,14 @@ impl WindowsCapturer {
         };
         match acquire {
             Ok(()) => {}
-            Err(e) if e.code() == DXGI_ERROR_WAIT_TIMEOUT => return Ok(None),
+            Err(e) if e.code() == DXGI_ERROR_WAIT_TIMEOUT => return Ok(false),
             Err(e) if e.code() == DXGI_ERROR_ACCESS_LOST => {
                 // 锁屏、切换桌面或分辨率变化：重建 duplication，下一帧继续。
                 tracing::info!("DXGI ACCESS_LOST，重建采集对象");
                 self.duplication = None;
                 self.staging = None;
                 self.recreate_duplication()?;
-                return Ok(None);
+                return Ok(false);
             }
             Err(e) => return Err(e.into()),
         }
@@ -206,7 +207,7 @@ impl WindowsCapturer {
         unsafe {
             context.Unmap(&staging, 0);
         }
-        Ok(Some(self.bgra.clone()))
+        Ok(true)
     }
 }
 
@@ -236,18 +237,21 @@ fn find_primary_output(factory: &IDXGIFactory1) -> Result<(IDXGIAdapter1, IDXGIO
 
 impl ScreenCapturer for WindowsCapturer {
     fn next_frame(&mut self, _timeout: Duration) -> Result<Option<I420Frame>> {
-        let Some(bgra) = self.capture_bgra()? else { return Ok(None) };
+        if !self.capture_bgra()? {
+            return Ok(None);
+        }
         let capture_us = monotonic_us();
         let source_width = self.source_size.0;
         let source_height = self.source_size.1;
         let target_width = self.info.target_width;
         let target_height = self.info.target_height;
-        let resized = if source_width == target_width && source_height == target_height {
-            bgra
+        let frame = if source_width == target_width && source_height == target_height {
+            // 1920×1200 等常见桌面分辨率无需缩放，直接转换复用的 BGRA 缓冲，避免整帧 clone。
+            bgra_to_i420(&self.bgra, target_width, target_height, capture_us)?
         } else {
-            resize_bgra(&bgra, source_width, source_height, target_width, target_height)?
+            let resized = resize_bgra(&self.bgra, source_width, source_height, target_width, target_height)?;
+            bgra_to_i420(&resized, target_width, target_height, capture_us)?
         };
-        let frame = bgra_to_i420(&resized, target_width, target_height, capture_us)?;
         Ok(Some(frame))
     }
 

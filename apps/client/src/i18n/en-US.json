@@ -50,7 +50,7 @@
   "session.endedDescription": "The remote session has ended",
   "session.keyboardInput": "Keyboard input",
   "session.videoLabel": "Remote screen",
-  "session.stats": "{fps} fps · {width}×{height} · {rtt} ms",
+  "session.stats": "{fps} fps · {width}×{height} · {bitrate} kbps · {rtt} ms",
   "session.rttUnknown": "--",
   "session.retryFailedTitle": "Connection failed",
   "errors.offline": "The other device is offline. Make sure remoteFuture is open there.",

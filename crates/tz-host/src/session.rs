@@ -3,19 +3,23 @@
 //! 会话由信令已鉴权的连接请求触发：收到 SDP Offer 后创建 PeerConnection 并回传 Answer，
 //! 等待控制端建立 `control`（可靠有序）与 `input`（低延迟）通道，随后启动采集编码与输入注入。
 
-use crate::media::{start_media, MediaOptions, MediaSession};
+use crate::adaptive::SharedGcc;
+use crate::media::{quality_params, start_media, MediaOptions, MediaSession};
 use crate::service::{now_ms, HostShared};
 use anyhow::{anyhow, bail, Context, Result};
 use bytes::BytesMut;
 use rtc::interceptor::Registry;
 use rtc::media_stream::MediaStreamTrack;
-use rtc::peer_connection::configuration::interceptor_registry::register_default_interceptors;
+use rtc::peer_connection::configuration::interceptor_registry::{
+    configure_congestion_control, configure_nack, configure_rtcp_reports, CongestionFeedback,
+};
 use rtc::peer_connection::configuration::media_engine::MediaEngine;
 use rtc::peer_connection::configuration::RTCConfigurationBuilder;
 use rtc::peer_connection::sdp::RTCSessionDescription;
 use rtc::peer_connection::transport::RTCIceServer;
 use rtc::rtp_transceiver::rtp_sender::{RTCRtpCodingParameters, RTCRtpEncodingParameters, RtpCodecKind};
 use rtc::rtp_transceiver::PayloadType;
+use std::sync::atomic::AtomicU64;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::{mpsc, watch};
@@ -94,7 +98,19 @@ async fn run_inner(shared: Arc<HostShared>, request: SessionRequest) -> Result<(
     let mut media_engine = MediaEngine::default();
     let video_codec = tz_transport::h264_codec_parameters();
     media_engine.register_codec(video_codec.clone(), RtpCodecKind::Video)?;
-    let registry = register_default_interceptors(Registry::new(), &mut media_engine)?;
+    let initial_quality = shared.initial_quality();
+    let initial_bitrate = quality_params(initial_quality).1;
+    let network = Arc::new(AtomicU64::new(u64::from(initial_bitrate)));
+    // 默认拦截器只生成 TWCC 反馈；发送端要额外接入带宽估计、pacer 和 TWCC sender，
+    // 否则码率永远停在用户档位的静态上限，弱网时只会堆帧和丢帧。
+    let registry = configure_nack(Registry::new(), &mut media_engine);
+    let registry = configure_rtcp_reports(registry);
+    let registry = configure_congestion_control(
+        registry,
+        SharedGcc::new(initial_bitrate, Arc::clone(&network)),
+        CongestionFeedback::Twcc,
+        &mut media_engine,
+    )?;
     let ice_servers = shared
         .ice_servers()
         .into_iter()
@@ -168,7 +184,6 @@ async fn run_inner(shared: Arc<HostShared>, request: SessionRequest) -> Result<(
         tracing::info!(%session_id, controller = %controller_name, "被控端数据通道已就绪");
 
         let payload_type = negotiated_payload_type(&sender).await?;
-        let initial_quality = shared.initial_quality();
         let force_software = shared.force_software;
         let synthetic = shared.synthetic;
         let mut media = start_media(
@@ -176,6 +191,7 @@ async fn run_inner(shared: Arc<HostShared>, request: SessionRequest) -> Result<(
             ssrc,
             payload_type,
             initial_quality,
+            network.clone(),
             MediaOptions { synthetic, force_software },
         )
         .await?;

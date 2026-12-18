@@ -20,7 +20,9 @@ apple-cf = { version = "=0.12.0", default-features = false, features = ["cg", "c
 videotoolbox = { version = "=0.23.0", default-features = false, features = ["compression", "decompression"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
+windows-core = "=0.58.0"
 windows = { version = "=0.58.0", features = [
+  "implement",
   "Win32_Foundation",
   "Win32_Media_MediaFoundation",
   "Win32_System_Com",

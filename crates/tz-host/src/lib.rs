@@ -1,5 +1,6 @@
 //! 被控端：信令客户端、WebRTC 会话、采集编码媒体管线、输入注入与可观测性接入。
 
+mod adaptive;
 pub mod config;
 mod media;
 mod service;

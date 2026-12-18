@@ -50,7 +50,7 @@
   "session.endedDescription": "远程会话已经结束",
   "session.keyboardInput": "键盘输入",
   "session.videoLabel": "远程画面",
-  "session.stats": "{fps} fps · {width}×{height} · {rtt} ms",
+  "session.stats": "{fps} fps · {width}×{height} · {bitrate} kbps · {rtt} ms",
   "session.rttUnknown": "--",
   "session.retryFailedTitle": "连接失败",
   "errors.offline": "对方设备离线，请确认对方已打开 remoteFuture",

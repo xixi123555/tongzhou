@@ -6,8 +6,21 @@ use anyhow::{bail, Context, Result};
 use tz_host::{HostOptions, HostService};
 use tz_types::tz::transport::v1::QualityPreset;
 
+/// 独立 Windows 控制台被控端的主线程栈只有 1 MiB。`#[tokio::main]` 生成的入口
+/// future 在部分工具链上会超过它，因此在普通线程上用显式大栈运行同一入口。
+fn main() {
+    let child = std::thread::Builder::new()
+        .name("tz-host-main".into())
+        .stack_size(32 * 1024 * 1024)
+        .spawn(run_main)
+        .expect("启动 tz-host 主线程失败");
+    if let Err(panic) = child.join() {
+        std::panic::resume_unwind(panic);
+    }
+}
+
 #[tokio::main]
-async fn main() -> Result<()> {
+async fn run_main() -> Result<()> {
     let crash_dir = std::env::var_os("TZ_CRASH_DIR")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| std::env::temp_dir().join("remotefuture-crash"));

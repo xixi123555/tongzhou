@@ -336,6 +336,7 @@ export function SessionPage({ signalUrl, deviceId, accessCode, onExit, onRetry }
     fps: Math.round(stats.fps),
     width: stats.width,
     height: stats.height,
+    bitrate: Math.round(stats.bitrateKbps),
     rtt,
   });
 

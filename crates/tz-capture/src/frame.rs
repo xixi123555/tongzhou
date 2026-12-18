@@ -3,14 +3,17 @@
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
-/// 编码输出分辨率：长边不超过 1920、短边不超过 1080。
+/// 编码输出分辨率：长边不超过 1920、短边不超过 1200。
+///
+/// 1200 覆盖 16:10 屏幕和 1920×1200 的 Windows 桌面；此前短边被卡在 1080，
+/// 会把原生 1920×1200 缩成 1728×1080，文字凭空变糊。
 pub fn target_dimensions(width: u32, height: u32) -> (u32, u32) {
     if width == 0 || height == 0 {
         return (2, 2);
     }
     let long = width.max(height) as f64;
     let short = width.min(height) as f64;
-    let scale = (1920.0 / long).min(1080.0 / short).min(1.0);
+    let scale = (1920.0 / long).min(1200.0 / short).min(1.0);
     let w = (((width as f64 * scale).round() as u32).max(2)) & !1;
     let h = (((height as f64 * scale).round() as u32).max(2)) & !1;
     (w, h)
@@ -89,12 +92,12 @@ mod tests {
     #[test]
     fn resolution_is_capped_and_even() {
         assert_eq!(target_dimensions(3840, 2160), (1920, 1080));
-        assert_eq!(target_dimensions(3024, 1964), (1662, 1080));
+        assert_eq!(target_dimensions(3024, 1964), (1848, 1200));
         assert_eq!(target_dimensions(1280, 720), (1280, 720));
         assert_eq!(target_dimensions(1080, 1920), (1080, 1920));
-        assert_eq!(target_dimensions(1919, 1081), (1916, 1080));
+        assert_eq!(target_dimensions(1919, 1081), (1918, 1080));
         let (w, h) = target_dimensions(2561, 1439);
         assert!(w % 2 == 0 && h % 2 == 0);
-        assert!(w.max(h) <= 1920 && w.min(h) <= 1080);
+        assert!(w.max(h) <= 1920 && w.min(h) <= 1200);
     }
 }
