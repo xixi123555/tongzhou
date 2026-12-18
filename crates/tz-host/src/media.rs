@@ -167,6 +167,14 @@ pub(crate) async fn start_media(
             let mut last_encoded = None::<Instant>;
             let mut last_idr = Instant::now() - Duration::from_secs(10);
             let mut last_adaptation = Instant::now();
+            let mut stats_at = Instant::now();
+            let mut captured_frames = 0_u64;
+            let mut encoded_frames = 0_u64;
+            let mut replaced_frames = 0_u64;
+            let mut encode_errors = 0_u64;
+            let mut encoded_bytes = 0_u64;
+            let mut capture_time_us = 0_u64;
+            let mut encode_time_us = 0_u64;
             while !shutdown_thread.load(Ordering::SeqCst) {
                 let current_quality = u8_to_quality(quality_thread.load(Ordering::SeqCst));
                 let quality_changed = current_quality != applied_quality;
@@ -207,23 +215,37 @@ pub(crate) async fn start_media(
                         continue;
                     }
                 }
-                match capturer.next_frame(Duration::from_millis(16)) {
+                let capture_started = Instant::now();
+                match capturer.next_capture_frame(Duration::from_millis(16)) {
                     Ok(Some(frame)) => {
                         let captured_at = Instant::now();
+                        capture_time_us += capture_started.elapsed().as_micros() as u64;
+                        captured_frames += 1;
                         last_encoded = Some(captured_at);
-                        let periodic = last_idr.elapsed() >= Duration::from_secs(2);
+                        let periodic = last_idr.elapsed() >= Duration::from_secs(5);
                         let force = force_idr_thread.swap(false, Ordering::SeqCst) || periodic;
-                        match encoder.encode(&frame, force) {
+                        let encode_started = Instant::now();
+                        let encoded = encoder.encode_capture(&frame, force);
+                        encode_time_us += encode_started.elapsed().as_micros() as u64;
+                        match encoded {
                             Ok(Some(encoded)) => {
                                 if encoded.is_idr {
                                     last_idr = Instant::now();
                                 }
                                 // 覆盖掉未发出的旧帧是正常背压：始终保留最新画面，不为每次覆盖
                                 // 强制关键帧，否则会形成“拥塞→关键帧→更拥塞”的循环。
-                                let _ = frames_thread.put(EncodedPacket { data: encoded.data, captured_at });
+                                encoded_frames += 1;
+                                encoded_bytes += encoded.data.len() as u64;
+                                if frames_thread
+                                    .put(EncodedPacket { data: encoded.data, captured_at })
+                                    .is_some()
+                                {
+                                    replaced_frames += 1;
+                                }
                             }
                             Ok(None) => {}
                             Err(error) => {
+                                encode_errors += 1;
                                 tracing::warn!(%error, "编码视频帧失败");
                                 force_idr_thread.store(true, Ordering::SeqCst);
                             }
@@ -234,6 +256,29 @@ pub(crate) async fn start_media(
                         tracing::warn!(%error, "采集帧失败");
                         std::thread::sleep(Duration::from_millis(50));
                     }
+                }
+                let window = stats_at.elapsed();
+                if window >= Duration::from_secs(2) {
+                    let seconds = window.as_secs_f64();
+                    tracing::info!(
+                        captured = captured_frames,
+                        encoded = encoded_frames,
+                        dropped_unsent = replaced_frames,
+                        encode_errors,
+                        capture_ms = capture_time_us as f64 / captured_frames.max(1) as f64 / 1000.0,
+                        encode_ms = encode_time_us as f64 / encoded_frames.max(1) as f64 / 1000.0,
+                        fps = encoded_frames as f64 / seconds,
+                        kbps = encoded_bytes as f64 * 8.0 / seconds / 1000.0,
+                        "媒体管线 2 秒窗口统计"
+                    );
+                    stats_at = Instant::now();
+                    captured_frames = 0;
+                    encoded_frames = 0;
+                    replaced_frames = 0;
+                    encode_errors = 0;
+                    encoded_bytes = 0;
+                    capture_time_us = 0;
+                    encode_time_us = 0;
                 }
             }
         })

@@ -9,7 +9,7 @@ use anyhow::{anyhow, bail, Context, Result};
 use std::mem::ManuallyDrop;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
-use tz_capture::{EncodedFrame, I420Frame};
+use tz_capture::{EncodedFrame, I420Frame, Nv12Frame};
 use windows::core::Interface;
 use windows::core::VARIANT;
 use windows::Win32::Media::MediaFoundation::IMFAsyncCallback_Impl;
@@ -358,19 +358,27 @@ impl MfEncoder {
 // `VideoEncoder: Send` 的接口约束而声明可移动，MTA 编码器本身也允许跨线程调用。
 unsafe impl Send for MfEncoder {}
 
-impl VideoEncoder for MfEncoder {
-    fn encode(&mut self, frame: &I420Frame, force_idr: bool) -> Result<Option<EncodedFrame>> {
-        if frame.width != self.width || frame.height != self.height {
-            bail!(
-                "硬件编码器尺寸变化: 期望 {}x{}, 收到 {}x{}",
-                self.width,
-                self.height,
-                frame.width,
-                frame.height
-            );
+impl MfEncoder {
+    fn ensure_dimensions(&self, width: u32, height: u32) -> Result<()> {
+        if width != self.width || height != self.height {
+            bail!("硬件编码器尺寸变化: 期望 {}x{}, 收到 {}x{}", self.width, self.height, width, height);
         }
-        if !frame.validate() {
-            bail!("I420 帧数据长度无效");
+        Ok(())
+    }
+
+    /// 直接消费紧凑 NV12。Windows 采集线程经 GPU 得到 NV12 后走这条路，不经过 I420。
+    fn encode_nv12_contiguous(
+        &mut self,
+        width: u32,
+        height: u32,
+        nv12: &[u8],
+        capture_us: u64,
+        force_idr: bool,
+    ) -> Result<Option<EncodedFrame>> {
+        self.ensure_dimensions(width, height)?;
+        let length = self.width as usize * self.height as usize * 3 / 2;
+        if nv12.len() < length {
+            bail!("NV12 帧数据长度无效: {} < {length}", nv12.len());
         }
         if self.asynchronous {
             self.wait_for_event(false)?;
@@ -382,9 +390,6 @@ impl VideoEncoder for MfEncoder {
                     .map_err(|error| anyhow!("请求关键帧失败: {error}"))?;
             }
         }
-        let length = self.width as usize * self.height as usize * 3 / 2;
-        let mut nv12 = vec![0u8; length];
-        i420_to_nv12(frame, &mut nv12);
         unsafe {
             let buffer = MFCreateMemoryBuffer(length as u32)
                 .map_err(|error| anyhow!("创建 NV12 输入缓冲失败: {error}"))?;
@@ -418,12 +423,40 @@ impl VideoEncoder for MfEncoder {
         let Some((data, is_idr)) = self.take_output()? else { return Ok(None) };
         Ok(Some(EncodedFrame {
             frame_id: self.frame as u64,
-            capture_us: frame.capture_us,
+            capture_us,
             is_idr,
-            width: frame.width,
-            height: frame.height,
+            width: self.width,
+            height: self.height,
             data,
         }))
+    }
+}
+
+impl VideoEncoder for MfEncoder {
+    fn encode(&mut self, frame: &I420Frame, force_idr: bool) -> Result<Option<EncodedFrame>> {
+        if frame.width != self.width || frame.height != self.height {
+            bail!(
+                "硬件编码器尺寸变化: 期望 {}x{}, 收到 {}x{}",
+                self.width,
+                self.height,
+                frame.width,
+                frame.height
+            );
+        }
+        if !frame.validate() {
+            bail!("I420 帧数据长度无效");
+        }
+        let length = self.width as usize * self.height as usize * 3 / 2;
+        let mut nv12 = vec![0u8; length];
+        i420_to_nv12(frame, &mut nv12);
+        self.encode_nv12_contiguous(frame.width, frame.height, &nv12, frame.capture_us, force_idr)
+    }
+
+    fn encode_nv12(&mut self, frame: &Nv12Frame, force_idr: bool) -> Result<Option<EncodedFrame>> {
+        if !frame.validate() {
+            bail!("NV12 帧数据长度无效");
+        }
+        self.encode_nv12_contiguous(frame.width, frame.height, &frame.data, frame.capture_us, force_idr)
     }
 
     fn set_bitrate(&mut self, bps: u32) -> Result<()> {

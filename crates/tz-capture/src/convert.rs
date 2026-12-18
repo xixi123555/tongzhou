@@ -1,6 +1,6 @@
 //! BGRA/NV12 与 I420 互转、BGRA 缩放。
 
-use crate::frame::I420Frame;
+use crate::frame::{I420Frame, Nv12Frame};
 use anyhow::{anyhow, Result};
 use dcp::{ColorSpace, ImageFormat, PixelFormat};
 use dcv_color_primitives as dcp;
@@ -93,6 +93,25 @@ pub fn nv12_to_i420(
         }
     }
     Ok(I420Frame::new(width, height, y, u, v, capture_us))
+}
+
+/// 把紧凑 NV12 帧拆成 I420；用于仅支持 I420 的软件编码器回退路径。
+pub fn nv12_frame_to_i420(frame: &Nv12Frame) -> Result<I420Frame> {
+    if !frame.validate() {
+        return Err(anyhow!("NV12 帧尺寸或数据长度无效: {}x{}", frame.width, frame.height));
+    }
+    let width = frame.width as usize;
+    let height = frame.height as usize;
+    let y_len = width * height;
+    nv12_to_i420(
+        &frame.data[..y_len],
+        &frame.data[y_len..],
+        width,
+        width,
+        frame.width,
+        frame.height,
+        frame.capture_us,
+    )
 }
 
 /// 把 BGRA 等比缩放到目标尺寸；尺寸相同直接复制。

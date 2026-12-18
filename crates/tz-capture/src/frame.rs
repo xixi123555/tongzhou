@@ -30,6 +30,71 @@ pub struct I420Frame {
     pub capture_us: u64,
 }
 
+/// 紧凑排布的 NV12 帧：先是 `width × height` 的 Y 平面，再是交织的 UV 平面。
+///
+/// Windows 硬件视频处理器直接输出 NV12，Media Foundation 的硬件编码器也直接
+/// 消费 NV12；两端之间保留这个格式可以省掉 I420→NV12 的整帧转换。
+#[derive(Debug, Clone)]
+pub struct Nv12Frame {
+    pub width: u32,
+    pub height: u32,
+    pub data: Vec<u8>,
+    pub capture_us: u64,
+}
+
+impl Nv12Frame {
+    pub fn new(width: u32, height: u32, data: Vec<u8>, capture_us: u64) -> Self {
+        Self { width, height, data, capture_us }
+    }
+
+    /// 分配一块零初始化的输出缓冲，硬件处理器会逐行覆盖它。
+    pub fn zeroed(width: u32, height: u32, capture_us: u64) -> Self {
+        let len = width as usize * height as usize * 3 / 2;
+        Self { width, height, data: vec![0; len], capture_us }
+    }
+
+    pub fn validate(&self) -> bool {
+        if self.width < 2
+            || self.height < 2
+            || !self.width.is_multiple_of(2)
+            || !self.height.is_multiple_of(2)
+        {
+            return false;
+        }
+        self.data.len() == self.width as usize * self.height as usize * 3 / 2
+    }
+}
+
+/// 采集器交出的原生帧。Windows 硬件路径直接交 NV12，其余路径继续交 I420。
+#[derive(Debug, Clone)]
+pub enum CaptureFrame {
+    I420(I420Frame),
+    Nv12(Nv12Frame),
+}
+
+impl CaptureFrame {
+    pub fn width(&self) -> u32 {
+        match self {
+            Self::I420(frame) => frame.width,
+            Self::Nv12(frame) => frame.width,
+        }
+    }
+
+    pub fn height(&self) -> u32 {
+        match self {
+            Self::I420(frame) => frame.height,
+            Self::Nv12(frame) => frame.height,
+        }
+    }
+
+    pub fn capture_us(&self) -> u64 {
+        match self {
+            Self::I420(frame) => frame.capture_us,
+            Self::Nv12(frame) => frame.capture_us,
+        }
+    }
+}
+
 impl I420Frame {
     pub fn new(width: u32, height: u32, y: Vec<u8>, u: Vec<u8>, v: Vec<u8>, capture_us: u64) -> Self {
         Self { width, height, y, u, v, capture_us }

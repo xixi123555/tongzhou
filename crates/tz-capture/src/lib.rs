@@ -7,9 +7,13 @@ pub mod macos;
 pub mod synthetic;
 #[cfg(target_os = "windows")]
 pub mod windows;
+#[cfg(target_os = "windows")]
+mod windows_video;
 
-pub use convert::{bgra_to_i420, i420_to_rgba, nv12_to_i420};
-pub use frame::{monotonic_us, target_dimensions, EncodedFrame, I420Frame, ScreenInfo};
+pub use convert::{bgra_to_i420, i420_to_rgba, nv12_frame_to_i420, nv12_to_i420};
+pub use frame::{
+    monotonic_us, target_dimensions, CaptureFrame, EncodedFrame, I420Frame, Nv12Frame, ScreenInfo,
+};
 
 use anyhow::{Context, Result};
 use std::time::Duration;
@@ -17,6 +21,12 @@ use std::time::Duration;
 /// 采集端阻塞等待下一帧；画面无变化时返回 `Ok(None)`。
 pub trait ScreenCapturer: Send {
     fn next_frame(&mut self, timeout: Duration) -> Result<Option<I420Frame>>;
+
+    /// 原生采集路径。Windows 可返回硬件处理器产出的 NV12，避免先转 I420、编码前再转回 NV12。
+    fn next_capture_frame(&mut self, timeout: Duration) -> Result<Option<CaptureFrame>> {
+        Ok(self.next_frame(timeout)?.map(CaptureFrame::I420))
+    }
+
     fn screen_info(&self) -> ScreenInfo;
 }
 

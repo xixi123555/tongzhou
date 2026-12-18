@@ -1,7 +1,8 @@
-//! Windows 主屏采集：DXGI Desktop Duplication -> 缩放 -> BT.709 I420。
+//! Windows 主屏采集：DXGI Desktop Duplication -> GPU 缩放/色彩转换到 NV12。
 
-use crate::convert::{bgra_to_i420, resize_bgra};
-use crate::frame::{monotonic_us, target_dimensions, I420Frame, ScreenInfo};
+use crate::convert::{bgra_to_i420, nv12_frame_to_i420, resize_bgra};
+use crate::frame::{monotonic_us, target_dimensions, CaptureFrame, I420Frame, Nv12Frame, ScreenInfo};
+use crate::windows_video::GpuVideoConverter;
 use crate::ScreenCapturer;
 use anyhow::{anyhow, bail, Context, Result};
 use std::time::Duration;
@@ -10,8 +11,8 @@ use windows::Win32::Foundation::{HMODULE, RECT};
 use windows::Win32::Graphics::Direct3D::{D3D_DRIVER_TYPE_UNKNOWN, D3D_FEATURE_LEVEL_11_0};
 use windows::Win32::Graphics::Direct3D11::{
     D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D, D3D11_CPU_ACCESS_READ,
-    D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_MAPPED_SUBRESOURCE, D3D11_MAP_READ, D3D11_SDK_VERSION,
-    D3D11_TEXTURE2D_DESC, D3D11_USAGE_STAGING,
+    D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_CREATE_DEVICE_FLAG, D3D11_CREATE_DEVICE_VIDEO_SUPPORT,
+    D3D11_MAPPED_SUBRESOURCE, D3D11_MAP_READ, D3D11_SDK_VERSION, D3D11_TEXTURE2D_DESC, D3D11_USAGE_STAGING,
 };
 use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_SAMPLE_DESC};
 use windows::Win32::Graphics::Dxgi::{
@@ -26,6 +27,8 @@ pub struct WindowsCapturer {
     context: ID3D11DeviceContext,
     output: IDXGIOutput,
     duplication: Option<IDXGIOutputDuplication>,
+    gpu: Option<GpuVideoConverter>,
+    gpu_unavailable: bool,
     staging: Option<ID3D11Texture2D>,
     source_size: (u32, u32),
     info: ScreenInfo,
@@ -50,7 +53,9 @@ impl WindowsCapturer {
                 Some(&adapter_base),
                 D3D_DRIVER_TYPE_UNKNOWN,
                 HMODULE::default(),
-                D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                D3D11_CREATE_DEVICE_FLAG(
+                    D3D11_CREATE_DEVICE_BGRA_SUPPORT.0 | D3D11_CREATE_DEVICE_VIDEO_SUPPORT.0,
+                ),
                 Some(&[D3D_FEATURE_LEVEL_11_0]),
                 D3D11_SDK_VERSION,
                 Some(&mut device),
@@ -66,6 +71,8 @@ impl WindowsCapturer {
             context,
             output,
             duplication: None,
+            gpu: None,
+            gpu_unavailable: false,
             staging: None,
             source_size: (0, 0),
             info: ScreenInfo {
@@ -82,6 +89,8 @@ impl WindowsCapturer {
     }
 
     fn recreate_duplication(&mut self) -> Result<()> {
+        self.gpu = None;
+        self.staging = None;
         let duplication = unsafe {
             match self.output.cast::<IDXGIOutput5>() {
                 Ok(output5) => match output5.DuplicateOutput1(&self.device, 0, &[DXGI_FORMAT_B8G8R8A8_UNORM])
@@ -103,30 +112,57 @@ impl WindowsCapturer {
         let source_width = (right - left).max(1) as u32;
         let source_height = (bottom - top).max(1) as u32;
         let (target_width, target_height) = target_dimensions(source_width, source_height);
-        let staging_desc = D3D11_TEXTURE2D_DESC {
-            Width: source_width,
-            Height: source_height,
-            MipLevels: 1,
-            ArraySize: 1,
-            Format: DXGI_FORMAT_B8G8R8A8_UNORM,
-            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
-            Usage: D3D11_USAGE_STAGING,
-            BindFlags: 0,
-            CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32,
-            MiscFlags: 0,
-        };
-        let mut staging: Option<ID3D11Texture2D> = None;
-        unsafe {
-            self.device
-                .CreateTexture2D(&staging_desc, None, Some(&mut staging))
-                .context("创建 DXGI staging 纹理失败")?;
+        if !self.gpu_unavailable {
+            match GpuVideoConverter::new(
+                &self.device,
+                &self.context,
+                (source_width, source_height),
+                (target_width, target_height),
+            ) {
+                Ok(gpu) => {
+                    tracing::info!(
+                        source_width,
+                        source_height,
+                        target_width,
+                        target_height,
+                        "Windows 硬件视频处理已启用（D3D11 VideoProcessor，BGRA→NV12）"
+                    );
+                    self.gpu = Some(gpu);
+                }
+                Err(error) => {
+                    tracing::warn!(%error, "GPU 视频处理不可用，回退 CPU 缩放/色彩转换");
+                    self.gpu_unavailable = true;
+                }
+            }
         }
-        self.staging = staging;
+        if self.gpu.is_none() {
+            let staging_desc = D3D11_TEXTURE2D_DESC {
+                Width: source_width,
+                Height: source_height,
+                MipLevels: 1,
+                ArraySize: 1,
+                Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                Usage: D3D11_USAGE_STAGING,
+                BindFlags: 0,
+                CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32,
+                MiscFlags: 0,
+            };
+            let mut staging: Option<ID3D11Texture2D> = None;
+            unsafe {
+                self.device
+                    .CreateTexture2D(&staging_desc, None, Some(&mut staging))
+                    .context("创建 DXGI staging 纹理失败")?;
+            }
+            self.staging = staging;
+            self.bgra.resize(source_width as usize * source_height as usize * 4, 0);
+        } else {
+            self.bgra.clear();
+        }
         self.duplication = Some(duplication);
         self.source_size = (source_width, source_height);
         self.info =
             ScreenInfo { source_width, source_height, target_width, target_height, scale_factor: 1.0 };
-        self.bgra.resize(source_width as usize * source_height as usize * 4, 0);
         tracing::info!(
             source_width,
             source_height,
@@ -137,8 +173,11 @@ impl WindowsCapturer {
         Ok(())
     }
 
-    /// 将最新桌面帧写入复用的 `self.bgra`。成功返回 `true`，超时或重建时返回 `false`。
-    fn capture_bgra(&mut self) -> Result<bool> {
+    /// 取到一帧仍未释放的桌面纹理。成功时调用方必须先处理纹理，再调用 `ReleaseFrame`。
+    fn acquire_frame(
+        &mut self,
+        timeout: Duration,
+    ) -> Result<Option<(ID3D11Texture2D, IDXGIOutputDuplication)>> {
         if self.duplication.is_none() {
             self.recreate_duplication()?;
         }
@@ -148,18 +187,20 @@ impl WindowsCapturer {
             let Some(duplication) = self.duplication.as_ref() else {
                 return Err(anyhow!("DXGI duplication 尚未初始化"));
             };
-            unsafe { duplication.AcquireNextFrame(16, &mut frame_info, &mut resource) }
+            let timeout_ms = timeout.as_millis().clamp(1, 100) as u32;
+            unsafe { duplication.AcquireNextFrame(timeout_ms, &mut frame_info, &mut resource) }
         };
         match acquire {
             Ok(()) => {}
-            Err(e) if e.code() == DXGI_ERROR_WAIT_TIMEOUT => return Ok(false),
+            Err(e) if e.code() == DXGI_ERROR_WAIT_TIMEOUT => return Ok(None),
             Err(e) if e.code() == DXGI_ERROR_ACCESS_LOST => {
                 // 锁屏、切换桌面或分辨率变化：重建 duplication，下一帧继续。
                 tracing::info!("DXGI ACCESS_LOST，重建采集对象");
                 self.duplication = None;
+                self.gpu = None;
                 self.staging = None;
                 self.recreate_duplication()?;
-                return Ok(false);
+                return Ok(None);
             }
             Err(e) => return Err(e.into()),
         }
@@ -172,6 +213,14 @@ impl WindowsCapturer {
                 let _ = unsafe { duplication.ReleaseFrame() };
                 return Err(e.into());
             }
+        };
+        Ok(Some((texture, duplication)))
+    }
+
+    /// CPU 回退路径：把桌面帧复制到 staging 再读入复用的 BGRA 缓冲。
+    fn capture_bgra(&mut self) -> Result<bool> {
+        let Some((texture, duplication)) = self.acquire_frame(Duration::from_millis(16))? else {
+            return Ok(false);
         };
         let staging = self.staging.clone().ok_or_else(|| anyhow!("staging 纹理不存在"))?;
         unsafe {
@@ -209,6 +258,52 @@ impl WindowsCapturer {
         }
         Ok(true)
     }
+
+    /// GPU 路径：VideoProcessor 缩放/转换到 NV12，再只读回一块紧凑 NV12。
+    fn next_nv12_frame(&mut self, timeout: Duration) -> Result<Option<Nv12Frame>> {
+        let Some((texture, duplication)) = self.acquire_frame(timeout)? else {
+            return Ok(None);
+        };
+        let capture_us = monotonic_us();
+        let mut frame = Nv12Frame::zeroed(self.info.target_width, self.info.target_height, capture_us);
+        let converted = match self.gpu.as_mut() {
+            Some(gpu) => gpu.convert(&texture, &mut frame),
+            None => Err(anyhow!("GPU 视频处理路径未初始化")),
+        };
+        let released = unsafe { duplication.ReleaseFrame() };
+        if let Err(error) = released {
+            tracing::warn!(%error, "释放 DXGI 帧失败");
+        }
+        if let Err(error) = converted {
+            // 转换失败后下次重建时固定走 CPU 路径，避免在未知 GPU 上反复报错。
+            tracing::warn!(%error, "GPU 缩放/色彩转换失败，下一次采集回退 CPU");
+            self.gpu = None;
+            self.gpu_unavailable = true;
+            self.duplication = None;
+            self.staging = None;
+            return Err(error.context("GPU 视频处理失败"));
+        }
+        Ok(Some(frame))
+    }
+
+    /// CPU 回退路径产出的 I420。硬件编码器仍会将其转成 NV12，但功能不受影响。
+    fn next_i420_cpu(&mut self, _timeout: Duration) -> Result<Option<I420Frame>> {
+        if !self.capture_bgra()? {
+            return Ok(None);
+        }
+        let capture_us = monotonic_us();
+        let source_width = self.source_size.0;
+        let source_height = self.source_size.1;
+        let target_width = self.info.target_width;
+        let target_height = self.info.target_height;
+        let frame = if source_width == target_width && source_height == target_height {
+            bgra_to_i420(&self.bgra, target_width, target_height, capture_us)?
+        } else {
+            let resized = resize_bgra(&self.bgra, source_width, source_height, target_width, target_height)?;
+            bgra_to_i420(&resized, target_width, target_height, capture_us)?
+        };
+        Ok(Some(frame))
+    }
 }
 
 fn find_primary_output(factory: &IDXGIFactory1) -> Result<(IDXGIAdapter1, IDXGIOutput)> {
@@ -236,23 +331,20 @@ fn find_primary_output(factory: &IDXGIFactory1) -> Result<(IDXGIAdapter1, IDXGIO
 }
 
 impl ScreenCapturer for WindowsCapturer {
-    fn next_frame(&mut self, _timeout: Duration) -> Result<Option<I420Frame>> {
-        if !self.capture_bgra()? {
-            return Ok(None);
-        }
-        let capture_us = monotonic_us();
-        let source_width = self.source_size.0;
-        let source_height = self.source_size.1;
-        let target_width = self.info.target_width;
-        let target_height = self.info.target_height;
-        let frame = if source_width == target_width && source_height == target_height {
-            // 1920×1200 等常见桌面分辨率无需缩放，直接转换复用的 BGRA 缓冲，避免整帧 clone。
-            bgra_to_i420(&self.bgra, target_width, target_height, capture_us)?
+    fn next_frame(&mut self, timeout: Duration) -> Result<Option<I420Frame>> {
+        Ok(match self.next_capture_frame(timeout)? {
+            None => None,
+            Some(CaptureFrame::I420(frame)) => Some(frame),
+            Some(CaptureFrame::Nv12(frame)) => Some(nv12_frame_to_i420(&frame)?),
+        })
+    }
+
+    fn next_capture_frame(&mut self, timeout: Duration) -> Result<Option<CaptureFrame>> {
+        if self.gpu.is_some() {
+            Ok(self.next_nv12_frame(timeout)?.map(CaptureFrame::Nv12))
         } else {
-            let resized = resize_bgra(&self.bgra, source_width, source_height, target_width, target_height)?;
-            bgra_to_i420(&resized, target_width, target_height, capture_us)?
-        };
-        Ok(Some(frame))
+            Ok(self.next_i420_cpu(timeout)?.map(CaptureFrame::I420))
+        }
     }
 
     fn screen_info(&self) -> ScreenInfo {
