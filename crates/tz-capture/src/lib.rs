@@ -17,7 +17,9 @@ pub use frame::{
     monotonic_us, target_dimensions, CaptureFrame, EncodedFrame, I420Frame, Nv12Frame, ScreenInfo,
 };
 
-use anyhow::{Context, Result};
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+use anyhow::Context;
+use anyhow::Result;
 use std::time::Duration;
 
 /// 采集端阻塞等待下一帧；画面无变化时返回 `Ok(None)`。
