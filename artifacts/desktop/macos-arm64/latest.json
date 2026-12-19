@@ -3,14 +3,14 @@
   "platform": "macos-arm64",
   "os": "macos",
   "arch": "arm64",
-  "version": "1.0.0",
-  "sourceCommit": "4bc41fd4b21add2e06b2bdd375ceaaca65dc8817",
-  "builtAt": "2026-12-19T04:17:12.157Z",
+  "version": "1.1.0",
+  "sourceCommit": "2e543b1ba172e84a063eee987f99bab22be94bf2",
+  "builtAt": "2026-12-19T09:45:05.251Z",
   "files": [
     {
-      "name": "remoteFuture_1.0.0_aarch64.dmg",
-      "size": 8059200,
-      "sha256": "26fbed2560839959d520e44a1f5165c8ff641a8f7983eecc69464222bc174ab0"
+      "name": "remoteFuture_1.1.0_aarch64.dmg",
+      "size": 8087514,
+      "sha256": "8ddf8c0abf60f8402eb99e8ce0e54bb94df433608ae78523878d371d8ba105d9"
     }
   ]
 }
