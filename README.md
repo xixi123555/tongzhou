@@ -127,6 +127,17 @@ cargo test -p tz-identity       # 5 个存储单测 + 1 个 gRPC 集成测试
 
 P1 阶段使用进程内存储（见 `docs/adr/0003-identity-in-memory-store.md`），协议与过期语义已按方案实现。
 
+## 用户账号（对接账号中心）
+
+remoteFuture 的登录是可选能力：未登录也能直接使用首页、连接设备、任务中心与待审批等全部现有入口；首页右上角「待审批」之后是「登录」。点击后进入 remoteFuture 自己实现的登录页，并可切换到注册、忘记密码和重设密码页；登录成功后同一位置显示头像、昵称与「退出登录」。
+
+- 页面与 API 客户端：`apps/client/src/pages/auth/`、`apps/client/src/lib/auth.ts`。
+- 账号能力来自账号中心的**应用认证 API**（`/api/app-auth/remotefuture-web/*`）：登录仍由 Keycloak 校验密码，注册验证码、重设令牌、头像与默认角色沿用账号中心实现；会话放在 HttpOnly Cookie 中，写请求带双提交 CSRF。没有 OIDC 授权，也不会与其他系统产生浏览器 SSO。
+- 本地联调：先在账号中心目录运行 `pnpm dev`（账号中心 `http://auth.lvh.me:4100`），再在本目录运行 `pnpm dev:web`。Vite 会把 `/remotefuture/auth-api` 代理到 `TZ_AUTH_CENTER_URL`（默认 `http://auth.lvh.me:4100`）并重写到 `/api/app-auth/remotefuture-web`。
+- 生产：Nginx 把 `/remotefuture/auth-api/` 同源反代到 `127.0.0.1:4100/api/app-auth/remotefuture-web/`（模板见 `deploy/production/nginx/remotefuture-https.conf.template`）。账号中心清单里新增 `remotefuture-web`（`type: spa`）以及 `REMOTEFUTURE_URL`、`REMOTEFUTURE_CLIENT_SECRET`，并重新运行 `scripts/keycloak-setup.ts`；接口约定见账号中心《其他项目接入指南》6.1 节。
+- 重设密码邮件回到本系统自己的重设页：`https://tthh.top/remotefuture/?auth=reset&token=...`。`?auth=login|register|forgot|reset` 也可直接打开对应账号页面。
+- 桌面端没有同源代理，默认直连 `https://www.tthh.top/api/app-auth/remotefuture-web`；需要账号中心用 `APP_AUTH_ALLOWED_ORIGINS` 放行对应 WebView Origin，也可用 `VITE_AUTH_API_BASE` 覆盖。
+
 ## 命名约定
 
 - 用户可见产品名：**remoteFuture**（应用标识 `com.remotefuture.app`）。

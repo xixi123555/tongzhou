@@ -1,11 +1,12 @@
 // 首页：输入设备码与访问码连接他人电脑，展示最近连接与主题切换。
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Badge, Button, Card, Dialog, EmptyState, IconButton, Input, Switch } from '@remotefuture/ui';
+import { Avatar, Badge, Button, Card, Dialog, EmptyState, IconButton, Input, Switch } from '@remotefuture/ui';
 import { CopyButton } from '../components/CopyButton';
 import { getLocale, t } from '../i18n';
 import { useAppStore } from '../store';
 import { parseConnectionInfo } from '../lib/clipboard';
+import type { AuthUser } from '../lib/auth';
 import {
   disconnectActive,
   getHostSnapshot,
@@ -28,6 +29,10 @@ export interface HomePageProps {
   onOpenParent?: () => void;
   onOpenSettings?: () => void;
   onOpenApprovals?: () => void;
+  /** 已登录用户；未登录为 null。登录是可选的，不拦截首页任何能力。 */
+  user?: AuthUser | null;
+  onLogin?: () => void;
+  onLogout?: () => Promise<void> | void;
 }
 
 export function HomePage({
@@ -36,6 +41,9 @@ export function HomePage({
   onOpenParent,
   onOpenSettings,
   onOpenApprovals,
+  user,
+  onLogin,
+  onLogout,
 }: HomePageProps) {
   const [deviceId, setDeviceId] = useState('');
   const [accessCode, setAccessCode] = useState('');
@@ -55,6 +63,8 @@ export function HomePage({
   const [reconnectUpdating, setReconnectUpdating] = useState(false);
   const [reconnectError, setReconnectError] = useState<string | null>(null);
   const [oneTimeChoiceSession, setOneTimeChoiceSession] = useState<string | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
   const activeSessionId = host?.activeSession?.sessionId ?? null;
 
   const formatter = useMemo(
@@ -164,6 +174,21 @@ export function HomePage({
     setTheme(theme === 'light' ? 'dark' : 'light');
   };
 
+  const handleLogout = async () => {
+    if (!onLogout) return;
+    setLoggingOut(true);
+    setLogoutError(null);
+    try {
+      await onLogout();
+    } catch (cause) {
+      setLogoutError(
+        t('home.logoutFailed', { message: cause instanceof Error ? cause.message : String(cause) }),
+      );
+    } finally {
+      setLoggingOut(false);
+    }
+  };
+
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     const normalizedId = deviceId.replace(/\D/g, '');
@@ -230,6 +255,28 @@ export function HomePage({
                 {t('home.approvals')}
               </Button>
             )}
+            {user && onLogout ? (
+              <>
+                <span className="flex items-center gap-2">
+                  <Avatar src={user.avatar || undefined} name={user.nickname} alt="" size="sm" />
+                  <span className="max-w-24 truncate text-xs font-medium text-text" title={user.nickname}>
+                    {user.nickname}
+                  </span>
+                </span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={loggingOut}
+                  onClick={() => void handleLogout()}
+                >
+                  {t('home.logout')}
+                </Button>
+              </>
+            ) : onLogin ? (
+              <Button variant="secondary" size="sm" onClick={onLogin}>
+                {t('home.login')}
+              </Button>
+            ) : null}
             <IconButton
               label={t('home.theme')}
               variant="secondary"
@@ -259,6 +306,11 @@ export function HomePage({
             />
           </div>
         </div>
+        {logoutError && (
+          <p role="alert" className="mx-auto max-w-5xl px-4 pb-2 text-xs text-danger-text">
+            {logoutError}
+          </p>
+        )}
       </header>
 
       <main className="mx-auto grid max-w-5xl gap-6 px-4 py-8 lg:grid-cols-2">
@@ -402,7 +454,12 @@ export function HomePage({
                       <Badge tone={host.signalConnected ? 'success' : 'warning'}>
                         {host.signalConnected ? t('home.hostOnline') : t('home.hostOffline')}
                       </Badge>
-                      <Button variant="ghost" size="sm" loading={probing} onClick={() => void handleProbeSignal()}>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        loading={probing}
+                        onClick={() => void handleProbeSignal()}
+                      >
                         {t('home.signalProbe')}
                       </Button>
                     </div>
