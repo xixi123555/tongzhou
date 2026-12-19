@@ -1,7 +1,7 @@
 {
   "name": "remotefuture",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "remoteFuture（代号同舟 TZ）：下一代 AI 远程协同工具",
   "packageManager": "pnpm@12.29.0",
   "engines": {

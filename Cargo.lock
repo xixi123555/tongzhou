@@ -4405,7 +4405,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "remotefuture-desktop"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -6446,7 +6446,7 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
 name = "tz-action"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "ed25519-dalek",
@@ -6463,7 +6463,7 @@ dependencies = [
 
 [[package]]
 name = "tz-agent"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "async-trait",
  "serde",
@@ -6476,7 +6476,7 @@ dependencies = [
 
 [[package]]
 name = "tz-arbiter"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "proptest",
  "thiserror 2.0.21",
@@ -6485,7 +6485,7 @@ dependencies = [
 
 [[package]]
 name = "tz-audit"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "ed25519-dalek",
@@ -6499,7 +6499,7 @@ dependencies = [
 
 [[package]]
 name = "tz-audit-ledger"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "ed25519-dalek",
@@ -6517,7 +6517,7 @@ dependencies = [
 
 [[package]]
 name = "tz-capture"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "apple-cf",
@@ -6532,7 +6532,7 @@ dependencies = [
 
 [[package]]
 name = "tz-codec"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "apple-cf",
@@ -6547,7 +6547,7 @@ dependencies = [
 
 [[package]]
 name = "tz-compute-gateway"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "axum",
  "bytes",
@@ -6562,7 +6562,7 @@ dependencies = [
 
 [[package]]
 name = "tz-filetransfer"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "hex",
  "prost",
@@ -6574,7 +6574,7 @@ dependencies = [
 
 [[package]]
 name = "tz-gateway"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "axum",
  "futures-util",
@@ -6593,7 +6593,7 @@ dependencies = [
 
 [[package]]
 name = "tz-guard"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "cedar-policy",
@@ -6608,7 +6608,7 @@ dependencies = [
 
 [[package]]
 name = "tz-host"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -6649,7 +6649,7 @@ dependencies = [
 
 [[package]]
 name = "tz-identity"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "argon2",
@@ -6666,7 +6666,7 @@ dependencies = [
 
 [[package]]
 name = "tz-index"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "pdf-extract",
  "quick-xml",
@@ -6678,7 +6678,7 @@ dependencies = [
 
 [[package]]
 name = "tz-input"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "core-foundation",
@@ -6690,7 +6690,7 @@ dependencies = [
 
 [[package]]
 name = "tz-llm"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -6705,7 +6705,7 @@ dependencies = [
 
 [[package]]
 name = "tz-mcp-server"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -6721,7 +6721,7 @@ dependencies = [
 
 [[package]]
 name = "tz-notify"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "tracing",
  "tz-telemetry",
@@ -6729,7 +6729,7 @@ dependencies = [
 
 [[package]]
 name = "tz-orchestrator"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "axum",
  "prost",
@@ -6745,7 +6745,7 @@ dependencies = [
 
 [[package]]
 name = "tz-perception"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "core-foundation",
  "core-foundation-sys",
@@ -6764,7 +6764,7 @@ dependencies = [
 
 [[package]]
 name = "tz-playbook"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "axum",
  "postgres",
@@ -6784,7 +6784,7 @@ dependencies = [
 
 [[package]]
 name = "tz-policy"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "thiserror 2.0.21",
  "tz-guard",
@@ -6792,7 +6792,7 @@ dependencies = [
 
 [[package]]
 name = "tz-recorder"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "axum",
  "reqwest",
@@ -6806,7 +6806,7 @@ dependencies = [
 
 [[package]]
 name = "tz-release"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -6815,7 +6815,7 @@ dependencies = [
 
 [[package]]
 name = "tz-semantic"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "prost",
  "thiserror 2.0.21",
@@ -6826,7 +6826,7 @@ dependencies = [
 
 [[package]]
 name = "tz-signaling"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -6847,7 +6847,7 @@ dependencies = [
 
 [[package]]
 name = "tz-telemetry"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "opentelemetry",
  "opentelemetry-otlp",
@@ -6860,7 +6860,7 @@ dependencies = [
 
 [[package]]
 name = "tz-transport"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "prost",
  "rtc",
@@ -6870,7 +6870,7 @@ dependencies = [
 
 [[package]]
 name = "tz-types"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "prost",
  "prost-reflect",
