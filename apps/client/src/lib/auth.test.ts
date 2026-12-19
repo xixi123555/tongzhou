@@ -211,4 +211,97 @@ describe('AuthApiClient', () => {
       message: '网络连接失败，请检查网络后重试',
     });
   });
+
+  it('桌面 bearer 模式用 Authorization 会话令牌，不依赖被 WebView 拦截的 Cookie', async () => {
+    let stored: string | null = 'persisted-session-token';
+    const tokenStore = {
+      get: () => stored,
+      set: (value: string | null) => {
+        stored = value;
+      },
+    };
+    const { fetchImpl, calls } = makeFetch((url) => {
+      if (url.endsWith('/login'))
+        return response(200, { user: sessionBody.user, sessionToken: 'new-session-token' });
+      if (url.endsWith('/logout')) return response(200, { ok: true });
+      if (url.endsWith('/reset-password')) return response(200, { ok: true });
+      return response(200, { user: sessionBody.user, csrfToken: sessionBody.csrfToken });
+    });
+    const client = new AuthApiClient('/desktop-api', fetchImpl, { bearerMode: true, tokenStore });
+
+    await expect(client.getSession()).resolves.toMatchObject({ sub: 'user-1' });
+    expect(calls[0]?.init.headers).toMatchObject({
+      'X-Auth-Mode': 'bearer',
+      Authorization: 'Bearer persisted-session-token',
+    });
+
+    await client.login('alice_01', 'Alice_0123!');
+    expect(stored).toBe('new-session-token');
+    const loginCall = calls.find((call) => call.url.endsWith('/login'));
+    expect(loginCall?.init.headers).toMatchObject({
+      'X-Auth-Mode': 'bearer',
+      Authorization: 'Bearer persisted-session-token',
+      'X-CSRF-Token': sessionBody.csrfToken,
+    });
+
+    await client.getSession();
+    const lastSessionCall = calls.filter((call) => call.url.endsWith('/session')).at(-1);
+    expect(lastSessionCall?.init.headers).toMatchObject({ Authorization: 'Bearer new-session-token' });
+
+    await client.logout();
+    expect(stored).toBeNull();
+    const logoutCall = calls.find((call) => call.url.endsWith('/logout'));
+    expect(logoutCall?.init.headers).toMatchObject({ Authorization: 'Bearer new-session-token' });
+  });
+
+  it('桌面 bearer 模式在会话撤销或服务端重启后清掉旧令牌并重试 CSRF', async () => {
+    let stored: string | null = 'stale-session-token';
+    let loginAttempts = 0;
+    let sessionCalls = 0;
+    const tokenStore = {
+      get: () => stored,
+      set: (value: string | null) => {
+        stored = value;
+      },
+    };
+    const { fetchImpl } = makeFetch((url) => {
+      if (url.endsWith('/login')) {
+        loginAttempts += 1;
+        if (loginAttempts === 1)
+          return response(403, { error: '页面已失效，请刷新后重试', code: 'csrf_invalid' });
+        return response(200, { user: sessionBody.user, sessionToken: 'fresh-session-token' });
+      }
+      if (url.endsWith('/session')) {
+        sessionCalls += 1;
+        if (sessionCalls === 1) return response(200, { user: null, csrfToken: 'csrf-stale-123456789012345' });
+        return response(200, { user: null, csrfToken: 'csrf-fresh-123456789012345' });
+      }
+      return response(200, { ok: true });
+    });
+    const client = new AuthApiClient('/desktop-api', fetchImpl, { bearerMode: true, tokenStore });
+
+    await expect(client.getSession()).resolves.toBeNull();
+    expect(stored).toBeNull();
+
+    await expect(client.login('alice_01', 'Alice_0123!')).resolves.toMatchObject({ sub: 'user-1' });
+    expect(sessionCalls).toBe(2);
+    expect(loginAttempts).toBe(2);
+    expect(stored).toBe('fresh-session-token');
+  });
+
+  it('Web 端即使响应带令牌字段也不会写入脚本可读的本地存储', async () => {
+    localStorage.removeItem('tz-auth-session-v1');
+    const { fetchImpl, calls } = makeFetch((url) => {
+      if (url.endsWith('/login'))
+        return response(200, { user: sessionBody.user, sessionToken: 'should-not-store' });
+      return response(200, sessionBody);
+    });
+    const client = new AuthApiClient('/remotefuture/auth-api', fetchImpl, { bearerMode: false });
+    await client.login('alice_01', 'Alice_0123!');
+
+    const headers = calls[0]?.init.headers as Record<string, string>;
+    expect(headers['X-Auth-Mode']).toBeUndefined();
+    expect(headers.Authorization).toBeUndefined();
+    expect(localStorage.getItem('tz-auth-session-v1')).toBeNull();
+  });
 });

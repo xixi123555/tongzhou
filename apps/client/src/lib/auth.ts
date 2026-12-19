@@ -1,5 +1,6 @@
 // remoteFuture 账号 API：自绘的登录/注册/忘记密码页面调用账号中心的应用认证接口。
-// 会话只保存在账号中心下发的 HttpOnly Cookie 中，浏览器脚本不接触 Token 或密码。
+// Web 端会话只保存在账号中心下发的 HttpOnly Cookie；桌面 WebView 无法保存跨站 Cookie，
+// 改用账号中心下发的不透明会话令牌（仅驻留本机 WebView 存储，不包含密码）。
 import { isDesktop } from './desktop';
 
 export interface AuthUser {
@@ -36,6 +37,41 @@ export class AuthApiError extends Error {
 }
 
 type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+
+export interface DesktopTokenStore {
+  get(): string | null;
+  set(token: string | null): void;
+}
+
+export interface AuthApiClientOptions {
+  /** 是否使用 Authorization: Bearer 会话；默认仅在桌面 WebView 内启用。 */
+  bearerMode?: boolean;
+  /** 覆盖会话令牌的读写位置，测试或受限环境可注入。 */
+  tokenStore?: DesktopTokenStore | null;
+}
+
+const DESKTOP_SESSION_STORAGE_KEY = 'tz-auth-session-v1';
+
+function defaultDesktopTokenStore(): DesktopTokenStore | null {
+  if (typeof localStorage === 'undefined') return null;
+  return {
+    get() {
+      try {
+        return localStorage.getItem(DESKTOP_SESSION_STORAGE_KEY);
+      } catch {
+        return null;
+      }
+    },
+    set(token) {
+      try {
+        if (token) localStorage.setItem(DESKTOP_SESSION_STORAGE_KEY, token);
+        else localStorage.removeItem(DESKTOP_SESSION_STORAGE_KEY);
+      } catch {
+        // 存储不可用时退回仅内存会话，不阻断当前这次登录。
+      }
+    },
+  };
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object';
@@ -80,10 +116,46 @@ export class AuthApiClient {
   private csrfToken: string | null = null;
   private baseUrl: string;
   private readonly fetchImpl: FetchLike;
+  private readonly bearerMode: boolean;
+  private readonly tokenStore: DesktopTokenStore | null;
+  private sessionToken: string | null;
 
-  constructor(baseUrl: string = authApiBase(), fetchImpl: FetchLike = (input, init) => fetch(input, init)) {
+  constructor(
+    baseUrl: string = authApiBase(),
+    fetchImpl: FetchLike = (input, init) => fetch(input, init),
+    options: AuthApiClientOptions = {},
+  ) {
     this.baseUrl = baseUrl.replace(/\/+$/, '');
     this.fetchImpl = fetchImpl;
+    this.bearerMode = options.bearerMode ?? isDesktop();
+    this.tokenStore =
+      options.tokenStore === undefined
+        ? this.bearerMode
+          ? defaultDesktopTokenStore()
+          : null
+        : options.tokenStore;
+    this.sessionToken = this.tokenStore?.get() ?? null;
+  }
+
+  private authHeaders(): Record<string, string> {
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (this.bearerMode) {
+      headers['X-Auth-Mode'] = 'bearer';
+      if (this.sessionToken) headers.Authorization = `Bearer ${this.sessionToken}`;
+    }
+    return headers;
+  }
+
+  private setSessionToken(token: string | null): void {
+    this.sessionToken = token;
+    this.tokenStore?.set(token);
+  }
+
+  private captureSession(body: Record<string, unknown>): void {
+    if (!this.bearerMode) return;
+    if (typeof body.sessionToken === 'string' && body.sessionToken) {
+      this.setSessionToken(body.sessionToken);
+    }
   }
 
   private async send(path: string, init: RequestInit): Promise<Response> {
@@ -116,12 +188,15 @@ export class AuthApiClient {
     const response = await this.send('/session', {
       method: 'GET',
       credentials: 'include',
-      headers: { Accept: 'application/json' },
+      headers: this.authHeaders(),
     });
     const body = await this.readBody(response);
     if (!response.ok) throw this.errorFrom(response, body);
     this.csrfToken = typeof body.csrfToken === 'string' ? body.csrfToken : null;
-    return normalizeUser(body.user);
+    const user = normalizeUser(body.user);
+    // 令牌过期、被撤销或服务端重启后清掉本地副本，回到游客状态。
+    if (this.bearerMode && !user) this.setSessionToken(null);
+    return user;
   }
 
   private async ensureCsrf(): Promise<string> {
@@ -138,7 +213,7 @@ export class AuthApiClient {
   ): Promise<Record<string, unknown>> {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const csrfToken = await this.ensureCsrf();
-      const headers: Record<string, string> = { Accept: 'application/json', 'X-CSRF-Token': csrfToken };
+      const headers: Record<string, string> = { ...this.authHeaders(), 'X-CSRF-Token': csrfToken };
       let body: BodyInit;
       if (payload instanceof FormData) {
         body = payload;
@@ -159,6 +234,7 @@ export class AuthApiClient {
         continue;
       }
       if (!response.ok) throw this.errorFrom(response, parsed);
+      this.captureSession(parsed);
       return parsed;
     }
     throw new AuthApiError('页面已失效，请刷新后重试', 403, 'csrf_invalid');
@@ -173,6 +249,7 @@ export class AuthApiClient {
 
   async logout(): Promise<void> {
     await this.mutate('/logout', {});
+    this.setSessionToken(null);
   }
 
   async requestRegistrationCode(email: string): Promise<{ message: string; retryAfter: number }> {
@@ -206,6 +283,8 @@ export class AuthApiClient {
 
   async resetPassword(token: string, password: string, passwordConfirm: string): Promise<void> {
     await this.mutate('/reset-password', { token, password, password_confirm: passwordConfirm });
+    // 重设成功会让该用户全部会话失效，本机的令牌也不应继续保留。
+    this.setSessionToken(null);
   }
 }
 
