@@ -296,10 +296,7 @@ impl FileSearchFilter {
                 return false;
             }
         }
-        if !self.device_ids.is_empty() && !self.device_ids.iter().any(|device| device == &record.device_id) {
-            return false;
-        }
-        true
+        self.device_ids.is_empty() || self.device_ids.iter().any(|device| device == &record.device_id)
     }
 }
 

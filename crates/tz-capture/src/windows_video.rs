@@ -125,9 +125,12 @@ impl GpuVideoConverter {
                 .context("创建 NV12 GPU 输出纹理失败")?;
             let output = output.ok_or_else(|| anyhow!("NV12 GPU 输出纹理为空"))?;
 
-            let mut output_desc_for_view = D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC::default();
-            output_desc_for_view.ViewDimension = D3D11_VPOV_DIMENSION_TEXTURE2D;
-            output_desc_for_view.Anonymous.Texture2D = D3D11_TEX2D_VPOV { MipSlice: 0 };
+            let output_desc_for_view = D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC {
+                ViewDimension: D3D11_VPOV_DIMENSION_TEXTURE2D,
+                Anonymous: D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC_0 {
+                    Texture2D: D3D11_TEX2D_VPOV { MipSlice: 0 },
+                },
+            };
             let mut output_view: Option<ID3D11VideoProcessorOutputView> = None;
             video_device
                 .CreateVideoProcessorOutputView(
@@ -184,9 +187,13 @@ impl GpuVideoConverter {
             );
         }
         unsafe {
-            let mut input_desc = D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC::default();
-            input_desc.ViewDimension = D3D11_VPIV_DIMENSION_TEXTURE2D;
-            input_desc.Anonymous.Texture2D = D3D11_TEX2D_VPIV { MipSlice: 0, ArraySlice: 0 };
+            let input_desc = D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC {
+                FourCC: 0,
+                ViewDimension: D3D11_VPIV_DIMENSION_TEXTURE2D,
+                Anonymous: D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC_0 {
+                    Texture2D: D3D11_TEX2D_VPIV { MipSlice: 0, ArraySlice: 0 },
+                },
+            };
             let mut input_view: Option<ID3D11VideoProcessorInputView> = None;
             self.video_device
                 .CreateVideoProcessorInputView(source, &self.enumerator, &input_desc, Some(&mut input_view))

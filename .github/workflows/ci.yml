@@ -5,31 +5,64 @@ on:
     branches: [main]
   pull_request:
 
+# 只读取仓库内容；新推送到来时取消同分支的旧运行，避免过时结果继续发失败邮件。
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # 与 rust-toolchain.toml 保持一致，避免 stable 自动升级引入新的 lint 规则。
+  RUST_TOOLCHAIN: '1.100.1'
+
 jobs:
   test:
     name: lint-test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7.0.1
+      - name: 安装 Linux 桌面构建依赖
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libxdo-dev \
+            libssl-dev \
+            pkg-config \
+            patchelf
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2.9.3
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+
+  web:
+    name: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
         with:
           version: 12.29.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           cache: pnpm
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
       - run: pnpm install --frozen-lockfile
-      - run: cargo fmt --all -- --check
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
@@ -37,10 +70,23 @@ jobs:
   proto:
     name: proto
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: bufbuild/buf-setup-action@v1
+      - uses: actions/checkout@v7.0.1
         with:
-          version: 1.76.0
-      - run: buf lint
-      - run: buf breaking --against '.git#branch=main'
+          # 兼容性检查需要读取主分支的完整历史。
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 12.29.0
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      # 复用锁文件里的 @bufbuild/buf，避免 setup action 匿名调用 GitHub API 触发限流。
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec buf lint
+      - name: 检查协议兼容性
+        env:
+          BASE_REF: ${{ github.base_ref || 'main' }}
+        run: pnpm exec buf breaking --against ".git#branch=origin/${BASE_REF}"
