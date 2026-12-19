@@ -3,19 +3,19 @@
   "platform": "windows-x64",
   "os": "windows",
   "arch": "x64",
-  "version": "0.1.0",
-  "sourceCommit": "f4501207a91e78c7fe88ce4bafc782a8cf96742d",
-  "builtAt": "2026-12-18T14:42:24.020Z",
+  "version": "1.0.0",
+  "sourceCommit": "43779b99a13c30b096aa4adaa096f578c0d84f16",
+  "builtAt": "2026-12-19T04:34:55.836Z",
   "files": [
     {
-      "name": "remoteFuture_0.1.0_x64_en-US.msi",
-      "size": 8630272,
-      "sha256": "6be5a65c21a9fa9f9f62c4cbbc180fd1a71c6107404e69b21a1682dca11ffddd"
+      "name": "remoteFuture_1.0.0_x64_en-US.msi",
+      "size": 8642560,
+      "sha256": "c2067430c5232f439a4cb270fbdf532c9d4bea6235bb839b48b31a15ed61d039"
     },
     {
-      "name": "remoteFuture_0.1.0_x64-setup.exe",
-      "size": 5941130,
-      "sha256": "d1897df78b1ecf07a8721bf78897fc478ef3bd4bdd33aefe3fba42697483ca43"
+      "name": "remoteFuture_1.0.0_x64-setup.exe",
+      "size": 5949509,
+      "sha256": "af6cdf072b71a77fd50625816f5ab4cb0c6e1a59ac2e1ee9c5c25e068377169f"
     }
   ]
 }
