@@ -1,5 +1,5 @@
 // 首页：输入设备码与访问码连接他人电脑，展示最近连接与主题切换。
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Badge, Button, Card, Dialog, EmptyState, IconButton, Input, Switch } from '@remotefuture/ui';
 import { CopyButton } from '../components/CopyButton';
@@ -43,7 +43,6 @@ export function HomePage({
   // 配对信息输入默认收起：粘贴整段设备信息只是偶尔用的便捷入口。
   const [pasteOpen, setPasteOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const codeRef = useRef<HTMLInputElement>(null);
   const recent = useAppStore((state) => state.recent);
   const theme = useAppStore((state) => state.theme);
   const setTheme = useAppStore((state) => state.setTheme);
@@ -176,10 +175,12 @@ export function HomePage({
     onConnect(normalizedId, accessCode.trim());
   };
 
-  const selectRecentDevice = (id: string) => {
+  // 最近连接的「连接」应当直接发起会话；被控端会按自己的信任列表决定是否免访问码。
+  // 若不再信任，被控端返回 invalid_code，用户可返回首页填写当前访问码。
+  const connectRecentDevice = (id: string) => {
     setDeviceId(id);
     setError(null);
-    codeRef.current?.focus();
+    onConnect(id, accessCode.trim());
   };
 
   // 粘贴整段设备信息时自动拆出设备码与访问码；识别不到的那一项保留原输入。
@@ -314,7 +315,6 @@ export function HomePage({
               onChange={(event) => setDeviceId(event.target.value.replace(/\D/g, '').slice(0, 9))}
             />
             <Input
-              ref={codeRef}
               label={t('home.accessCode')}
               placeholder={t('home.accessCodePlaceholder')}
               autoComplete="off"
@@ -354,7 +354,7 @@ export function HomePage({
                     variant="secondary"
                     size="sm"
                     aria-label={t('home.recentConnectLabel', { device: item.deviceId })}
-                    onClick={() => selectRecentDevice(item.deviceId)}
+                    onClick={() => connectRecentDevice(item.deviceId)}
                   >
                     {t('home.recentConnect')}
                   </Button>

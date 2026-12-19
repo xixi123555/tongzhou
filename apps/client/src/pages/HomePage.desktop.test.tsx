@@ -118,6 +118,19 @@ describe('HomePage（桌面端）', () => {
     expect(screen.queryByText('请输入访问码')).toBeNull();
   });
 
+  it('点击最近连接会直接发起连接，不会停在访问码输入框', async () => {
+    useAppStore.setState({
+      recent: [{ deviceId: '987654321', hostName: '家里的电脑', lastConnectedAt: 1 }],
+    });
+    const onConnect = vi.fn();
+    render(<HomePage onConnect={onConnect} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: '连接 987654321' }));
+
+    expect(onConnect).toHaveBeenCalledWith('987654321', '');
+    expect(screen.getByLabelText('访问码')).toHaveProperty('value', '');
+  });
+
   it('被控时在断开按钮前切换后续免验证、已免验证和一次性连接', async () => {
     const activeSession = { sessionId: 'session-1', controllerName: 'remoteFuture 控制端', startedTsMs: 1 };
     let trusted = false;

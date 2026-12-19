@@ -442,6 +442,22 @@ test('互联双方：已授权控制端可留空访问码重连，撤销授权�
     await pageB.getByLabel('设备码').waitFor({ timeout: 10_000 });
     await delay(800);
 
+    console.log('[e2e] 已被授权的电脑 B 从「最近连接」一键重连，不填写访问码');
+    await pageB.getByRole('button', { name: `连接 ${DEVICE_ID}`, exact: true }).click();
+    await pageB.waitForFunction(
+      () => {
+        const video = document.querySelector('video');
+        return video instanceof HTMLVideoElement && video.videoWidth > 0 && !video.paused;
+      },
+      { timeout: 45_000 },
+    );
+    assert.deepEqual(pageErrors, [], `电脑 B 页面出现未捕获异常：${pageErrors.join('; ')}`);
+    await pageB.mouse.move(640, 24);
+    await delay(300);
+    await pageB.getByRole('button', { name: '断开', exact: true }).click();
+    await pageB.getByLabel('设备码').waitFor({ timeout: 10_000 });
+    await delay(800);
+
     console.log('[e2e] 未被授权的电脑 C 留空访问码被拒绝，输入正确访问码后可连接');
     const contextC = await browser.newContext({ viewport: { width: 1280, height: 860 } });
     const pageC = await contextC.newPage();
