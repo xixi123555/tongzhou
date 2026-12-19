@@ -167,4 +167,14 @@ mod tests {
         assert_eq!(frame.u, vec![10, 30]);
         assert_eq!(frame.v, vec![20, 40]);
     }
+
+    #[test]
+    fn nv12_frame_validates_size_and_converts_to_i420() {
+        let frame = Nv12Frame::zeroed(4, 4, 9);
+        assert!(frame.validate());
+        let i420 = nv12_frame_to_i420(&frame).expect("NV12 转 I420 失败");
+        assert!(i420.validate());
+        assert_eq!(i420.capture_us, 9);
+        assert!(!Nv12Frame::new(4, 4, vec![0; 3], 0).validate());
+    }
 }

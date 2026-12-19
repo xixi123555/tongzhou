@@ -9,6 +9,8 @@ pub mod synthetic;
 pub mod windows;
 #[cfg(target_os = "windows")]
 mod windows_video;
+#[cfg(target_os = "windows")]
+pub use windows::primary_screen_info;
 
 pub use convert::{bgra_to_i420, i420_to_rgba, nv12_frame_to_i420, nv12_to_i420};
 pub use frame::{

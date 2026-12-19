@@ -32,7 +32,16 @@ export interface SessionPageProps {
 type Phase = 'finding' | 'establishing' | 'connected';
 type Failure = { kind: 'failed'; code: string } | { kind: 'ended'; reason: string };
 
-const EMPTY_STATS: SessionStats = { fps: 0, bitrateKbps: 0, width: 0, height: 0, rttMs: null };
+const EMPTY_STATS: SessionStats = {
+  fps: 0,
+  bitrateKbps: 0,
+  width: 0,
+  height: 0,
+  rttMs: null,
+  jitterMs: null,
+  lossPct: null,
+  candidateType: null,
+};
 
 function normalizedPoint(
   video: HTMLVideoElement,
@@ -332,12 +341,18 @@ export function SessionPage({ signalUrl, deviceId, accessCode, onExit, onRetry }
   ];
 
   const rtt = stats.rttMs === null ? t('session.rttUnknown') : Math.round(stats.rttMs);
+  const jitter = stats.jitterMs === null ? t('session.rttUnknown') : stats.jitterMs.toFixed(1);
+  const loss = stats.lossPct === null ? t('session.rttUnknown') : `${stats.lossPct.toFixed(1)}%`;
+  const candidateType = stats.candidateType ?? t('session.rttUnknown');
   const statsText = t('session.stats', {
     fps: Math.round(stats.fps),
     width: stats.width,
     height: stats.height,
     bitrate: Math.round(stats.bitrateKbps),
     rtt,
+    jitter,
+    loss,
+    candidateType,
   });
 
   const failureTitle = failure?.kind === 'ended' ? t('session.endedTitle') : t('session.retryFailedTitle');

@@ -122,9 +122,7 @@ impl MfEncoder {
         ensure_even(settings.width, settings.height)?;
         let runtime = MfRuntime::open()?;
         let built = (|| -> Result<Self> {
-            let activate = enumerate_hardware_encoder()?;
-            let transform: IMFTransform = unsafe { activate.ActivateObject() }
-                .map_err(|error| anyhow!("激活硬件编码 MFT 失败: {error}"))?;
+            let (activate, transform) = activate_hardware_encoder()?;
             let attributes = unsafe { transform.GetAttributes() }
                 .map_err(|error| anyhow!("读取 MFT 属性失败: {error}"))?;
             let asynchronous = unsafe { attributes.GetUINT32(&MF_TRANSFORM_ASYNC).unwrap_or(0) } != 0;
@@ -483,7 +481,7 @@ impl Drop for MfEncoder {
     }
 }
 
-fn enumerate_hardware_encoder() -> Result<IMFActivate> {
+fn activate_hardware_encoder() -> Result<(IMFActivate, IMFTransform)> {
     let input = MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: MFVideoFormat_NV12 };
     let output = MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: MFVideoFormat_H264 };
     let mut entries: *mut Option<IMFActivate> = std::ptr::null_mut();
@@ -506,12 +504,25 @@ fn enumerate_hardware_encoder() -> Result<IMFActivate> {
         bail!("没有可用的硬件 H.264 编码 MFT");
     }
     let slice = unsafe { std::slice::from_raw_parts_mut(entries, count as usize) };
-    let selected = slice.first_mut().and_then(Option::take);
-    for entry in slice.iter_mut() {
-        *entry = None;
-    }
+    let candidates: Vec<IMFActivate> = slice.iter_mut().filter_map(Option::take).collect();
     unsafe { CoTaskMemFree(Some(entries.cast())) };
-    selected.ok_or_else(|| anyhow!("没有可用的硬件 H.264 编码 MFT"))
+    let mut last_error = None;
+    for (index, activate) in candidates.into_iter().enumerate() {
+        // 某些 Intel 驱动会在首选 MFT 激活失败时仍提供可用的后续候选，逐个尝试而不是只看第一个。
+        let activated: windows::core::Result<IMFTransform> = unsafe { activate.ActivateObject() };
+        match activated {
+            Ok(transform) => return Ok((activate, transform)),
+            Err(error) => {
+                tracing::warn!(index, %error, "候选硬件编码 MFT 激活失败");
+                let _ = unsafe { activate.ShutdownObject() };
+                last_error = Some(error);
+            }
+        }
+    }
+    match last_error {
+        Some(error) => Err(anyhow!("激活硬件编码 MFT 失败: {error}")),
+        None => bail!("没有可用的硬件 H.264 编码 MFT"),
+    }
 }
 
 fn ensure_even(width: u32, height: u32) -> Result<()> {

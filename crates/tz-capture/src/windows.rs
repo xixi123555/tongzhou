@@ -330,6 +330,22 @@ fn find_primary_output(factory: &IDXGIFactory1) -> Result<(IDXGIAdapter1, IDXGIO
     fallback.ok_or_else(|| anyhow!("未找到已连接的显示输出"))
 }
 
+/// 只通过 DXGI 枚举读取主屏尺寸和目标尺寸，不创建 D3D11 视频设备。
+///
+/// Windows 上必须先激活硬件编码 MFT，再创建带 VIDEO_SUPPORT 的 D3D11 设备；
+/// 在同一进程里先创建视频设备会让 Intel 编码 MFT 的 `ActivateObject` 返回
+/// `E_UNEXPECTED`。媒体线程用这里拿到的尺寸先建编码器，再建采集器。
+pub fn primary_screen_info() -> Result<ScreenInfo> {
+    let factory: IDXGIFactory1 = unsafe { CreateDXGIFactory1()? };
+    let (_adapter, output) = find_primary_output(&factory)?;
+    let desc = unsafe { output.GetDesc()? };
+    let RECT { left, top, right, bottom } = desc.DesktopCoordinates;
+    let source_width = (right - left).max(1) as u32;
+    let source_height = (bottom - top).max(1) as u32;
+    let (target_width, target_height) = target_dimensions(source_width, source_height);
+    Ok(ScreenInfo { source_width, source_height, target_width, target_height, scale_factor: 1.0 })
+}
+
 impl ScreenCapturer for WindowsCapturer {
     fn next_frame(&mut self, timeout: Duration) -> Result<Option<I420Frame>> {
         Ok(match self.next_capture_frame(timeout)? {

@@ -19,6 +19,9 @@ export interface SessionStats {
   width: number;
   height: number;
   rttMs: number | null;
+  jitterMs: number | null;
+  lossPct: number | null;
+  candidateType: string | null;
 }
 
 export interface RemoteSessionCallbacks {
@@ -129,7 +132,16 @@ export class RemoteSession {
   private lastBytes = 0;
   private lastBytesAt = 0;
   private rttMs: number | null = null;
-  private latestStats: SessionStats = { fps: 0, bitrateKbps: 0, width: 0, height: 0, rttMs: null };
+  private latestStats: SessionStats = {
+    fps: 0,
+    bitrateKbps: 0,
+    width: 0,
+    height: 0,
+    rttMs: null,
+    jitterMs: null,
+    lossPct: null,
+    candidateType: null,
+  };
   private readonly iceDeferred = deferred<protoSignal.IceConfig>();
   private readonly connectDeferred = deferred<protoSignal.ConnectResult>();
   private readonly answerDeferred = deferred<protoSignal.SessionAnswer>();
@@ -405,10 +417,16 @@ export class RemoteSession {
       return;
     }
     let inbound: Record<string, unknown> | null = null;
+    const candidatePairs: Record<string, unknown>[] = [];
+    const localCandidates = new Map<string, Record<string, unknown>>();
     report.forEach((entry) => {
       const value = entry as unknown as Record<string, unknown>;
       if (value.type === 'inbound-rtp' && (value.kind === 'video' || value.mediaType === 'video')) {
         inbound = value;
+      } else if (value.type === 'local-candidate') {
+        localCandidates.set(String(value.id), value);
+      } else if (value.type === 'candidate-pair') {
+        candidatePairs.push(value);
       }
     });
     if (!inbound) return;
@@ -421,12 +439,29 @@ export class RemoteSession {
     }
     this.lastBytes = bytes;
     this.lastBytesAt = now;
+    const packetsReceived = Number(stats.packetsReceived ?? 0);
+    const packetsLost = Math.max(0, Number(stats.packetsLost ?? 0));
+    const lossPct =
+      packetsReceived + packetsLost > 0 ? (packetsLost * 100) / (packetsReceived + packetsLost) : null;
+    const jitterSeconds = Number(stats.jitter);
+    const jitterMs = Number.isFinite(jitterSeconds) ? Math.max(0, jitterSeconds * 1000) : null;
+    let candidateType: string | null = null;
+    const selectedPair = candidatePairs.find(
+      (value) => value.state === 'succeeded' && (value.nominated === true || value.selected === true),
+    );
+    if (selectedPair) {
+      const local = localCandidates.get(String(selectedPair.localCandidateId ?? ''));
+      if (local && typeof local.candidateType === 'string') candidateType = local.candidateType;
+    }
     this.latestStats = {
       fps: Number(stats.framesPerSecond ?? 0),
       bitrateKbps,
       width: Number(stats.frameWidth ?? 0),
       height: Number(stats.frameHeight ?? 0),
       rttMs: this.rttMs,
+      jitterMs,
+      lossPct,
+      candidateType,
     };
     this.callbacks.onStats?.({ ...this.latestStats });
   }

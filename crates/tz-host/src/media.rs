@@ -134,8 +134,23 @@ pub(crate) async fn start_media(
         .name("tz-host-media".into())
         .spawn(move || {
             let init = (|| -> Result<(Box<dyn ScreenCapturer>, Box<dyn VideoEncoder>)> {
-                let capturer = create_capturer(options.synthetic)?;
-                let screen = capturer.screen_info();
+                // Windows 上 Intel 硬件编码 MFT 与带 VIDEO_SUPPORT 的 D3D11 视频设备
+                // 同进程创建时，先建设备会让 ActivateObject 返回 E_UNEXPECTED。
+                // 因此先用只读 DXGI 探测拿到尺寸、创建编码器，再创建 Windows 采集器。
+                #[cfg(target_os = "windows")]
+                let (screen, existing_capturer) = if options.synthetic {
+                    let capturer = create_capturer(true)?;
+                    let screen = capturer.screen_info();
+                    (screen, Some(capturer))
+                } else {
+                    (tz_capture::primary_screen_info().context("探测 Windows 主屏尺寸失败")?, None)
+                };
+                #[cfg(not(target_os = "windows"))]
+                let (screen, existing_capturer) = {
+                    let capturer = create_capturer(options.synthetic)?;
+                    let screen = capturer.screen_info();
+                    (screen, Some(capturer))
+                };
                 let (preset_fps, max_bitrate) = quality_params(initial_quality);
                 let bitrate = effective_bitrate(max_bitrate, network.load(Ordering::Relaxed));
                 let fps = effective_fps(preset_fps, bitrate);
@@ -147,6 +162,21 @@ pub(crate) async fn start_media(
                     force_software: options.force_software,
                 };
                 let encoder = create_encoder(&encoder_settings).context("创建视频编码器失败")?;
+                let capturer = match existing_capturer {
+                    Some(capturer) => capturer,
+                    None => create_capturer(options.synthetic)?,
+                };
+                let actual = capturer.screen_info();
+                if actual.target_width != screen.target_width || actual.target_height != screen.target_height
+                {
+                    anyhow::bail!(
+                        "编码器与采集器目标尺寸不一致: {}x{} != {}x{}",
+                        actual.target_width,
+                        actual.target_height,
+                        screen.target_width,
+                        screen.target_height
+                    );
+                }
                 Ok((capturer, encoder))
             })();
             let (mut capturer, mut encoder) = match init {
