@@ -1,0 +1,2 @@
+# 策略文件会通过 include_str! 与 Rust 常量比对，Windows 检出也必须保持 LF。
+*.cedar text eol=lf

@@ -76,7 +76,11 @@ mod tests {
 
     #[test]
     fn base_policy_file_matches_guard_constant() {
-        assert_eq!(BASE_POLICY_TEXT.trim(), tz_guard::BASE_POLICY.trim());
+        // Rust 编译器会把源码换行归一化为 LF，而 include_str! 会保留文件字节；
+        // Windows 开启 autocrlf 时策略文件可能是 CRLF，比较前统一换行。
+        let policy_file = BASE_POLICY_TEXT.replace("\r\n", "\n");
+        let guard_constant = tz_guard::BASE_POLICY.replace("\r\n", "\n");
+        assert_eq!(policy_file.trim(), guard_constant.trim());
     }
 
     #[test]
