@@ -16,6 +16,7 @@ DMG_DIR="${BUNDLE_DIR}/dmg"
 APP_PROCESS_PATTERN="remoteFuture.app/Contents/MacOS"
 HOST="${TZ_DEPLOY_HOST:-39.105.137.213}"
 SSH_KEY="${TZ_DEPLOY_SSH_KEY:-${HOME}/.ssh/id_ed25519}"
+VERSION_TOOL="${REPO_ROOT}/.dsh/skills/desktop-version-bump/bin/desktop-version.mjs"
 
 case "${OS_NAME}" in
   Darwin)
@@ -75,6 +76,27 @@ check_git() {
   else
     bad "工作区不干净，deploy.sh 会拒绝发布："
     printf '%s\n' "${dirty}" | head -5 | sed 's/^/         /'
+  fi
+}
+
+# 桌面产品版本：文件必须一致；带平台时还要求目标平台的下一次构建已升版
+check_version() {
+  local platform="${1:-}"
+  local output
+  if [ ! -f "${VERSION_TOOL}" ]; then
+    bad "缺少桌面端版本工具：${VERSION_TOOL}"
+    return
+  fi
+  if [ -n "${platform}" ]; then
+    if output="$(node "${VERSION_TOOL}" guard --platform "${platform}" 2>&1)"; then
+      ok "${output}"
+    else
+      bad "桌面端版本校验未通过：${output}"
+    fi
+  elif output="$(node "${VERSION_TOOL}" check 2>&1)"; then
+    ok "${output}"
+  else
+    bad "桌面端版本文件校验失败：${output}"
   fi
 }
 
@@ -144,6 +166,7 @@ check_app() {
 run_check() {
   printf '== 发布前体检 ==\n'
   check_git
+  check_version "${ARTIFACT_PLATFORM}"
   check_docker
   check_ssh
   check_app
@@ -204,6 +227,10 @@ reset_tcc() {
 }
 
 run_desktop() {
+  log "桌面端构建前校验工作区与版本…"
+  check_git
+  check_version "${ARTIFACT_PLATFORM}"
+  [ "${FAILURES}" -eq 0 ] || die "桌面端构建前校验未通过（失败 ${FAILURES} 项），已中止构建"
   quit_app
   build_desktop
   if [ "${DESKTOP_OS}" = "macos" ]; then
@@ -251,11 +278,13 @@ usage() {
   cat <<'EOF'
 用法：.dsh/skills/remotefuture-release/bin/remotefuture-release <命令>
 
-  check     发布前体检（只读）：分支/工作区、Docker 或 CI、SSH 与线上版本、本机应用状态
-  desktop   构建 Windows/macOS 安装包并自动提交推送到 artifacts/desktop/<系统>-<架构>/
+  check     发布前体检（只读）：分支/工作区、桌面端版本、Docker 或 CI、SSH 与线上版本、本机应用状态
+  desktop   校验工作区与版本后构建 Windows/macOS 安装包，并自动提交推送到 artifacts/desktop/<系统>-<架构>/
   server    发布服务端到生产主机（deploy/production/deploy.sh，末尾自动跑 verify.sh）
   all       先 desktop 再 server
   help      显示本帮助
+
+构建或发布桌面端前，先用 desktop-version-bump 技能判定并升版、提交、推送；desktop 与 all 会在构建前校验版本。
 EOF
 }
 
